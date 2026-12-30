@@ -369,6 +369,7 @@
         z0: sp.z0 ?? row.mz ?? 0,
         axis,
         includePillars: Boolean(sp.includePillars),
+        placed: sp.placed !== false,
         sections: sp.sections,
         revision: row.revision || 0
       };
@@ -390,6 +391,7 @@
       x0, roadY: row.road_y ?? sp.roadY ?? 64, z0,
       axis,
       includePillars: false,
+      placed: true,
       sections,
       revision: row.revision || 0
     };
@@ -462,12 +464,13 @@
       id: null, label: "", worldName: "world", x0: 0, roadY: 70, z0: 0,
       axis: "EW",
       includePillars: false,
+      placed: false,
       sections: [makeSection("SOUTH", [3, 3], [[0, 1]], 0, 0)],
       revision: 0
     };
     state.selectedSecIdx = 0;
     state.selectedBoardIdx = 0;
-    state.anchorEdited = true;
+    state.anchorEdited = false;
     markDirty();
     renderSidebar();
     renderEditor();
@@ -490,8 +493,8 @@
       const el = document.createElement("div");
       el.className = "gantry-item" + (state.selectedId === s.id ? " selected" : "");
       el.innerHTML = `
-        <div class="top"><span>#${s.id} ${esc(s.label || "")}</span><span style="color:var(--accent);font-size:11px;">r${s.revision}</span></div>
-        <div class="meta">${esc(m.worldName)} (${m.x0}, Y=${m.roadY}, ${m.z0}) · ${m.axis} [${patternOf(m)}]</div>
+        <div class="top"><span>#${s.id} ${esc(s.label || "")}</span><span style="color:${m.placed ? "var(--accent)" : "#fbbf24"};font-size:11px;">${m.placed ? `r${s.revision}` : "UNPLACED"}</span></div>
+        <div class="meta">${m.placed ? `${esc(m.worldName)} (${m.x0}, Y=${m.roadY}, ${m.z0})` : "Unplaced blueprint"} · ${m.axis} [${patternOf(m)}]</div>
       `;
       el.onclick = () => selectSign(s.id);
       list.appendChild(el);
@@ -739,7 +742,7 @@
     main.innerHTML = `
       <div class="card">
         <div class="card-title">
-          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks · ${d.includePillars ? "Pillars ON" : "No Pillars"}</span>
+          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks · ${d.includePillars ? "Pillars ON" : "No Pillars"}${d.placed ? "" : " · Unplaced Blueprint"}</span>
           <div class="row" style="gap:6px;">
             <button id="btnTogglePillars" type="button" class="small ${d.includePillars ? "active" : ""}">Pillars: ${d.includePillars ? "ON" : "OFF"}</button>
             <button id="btnDupGantry" type="button" class="small">📄 Duplicate Gantry</button>
@@ -749,8 +752,11 @@
         </div>
         <div class="preview-wrap">${buildContinuousSvg(d)}</div>
         <div class="preview-hint">
+          ${d.id && !d.placed
+            ? `<b style="color:#fbbf24;">Unplaced blueprint</b> — won't overwrite any existing sign! Right-click where you want it with <code>/tsign wand</code> in Minecraft and click it in the Sign Picker.<br/>`
+            : ""}
           <b>Exact /tdt order:</b> English ON TOP (<code>+0.75</code>, scale <code>1.5</code>) · Chinese ON BOTTOM (<code>+0.125</code>, scale <code>2.5</code>).
-          Right-click any block with <code>/tsign wand</code> in Minecraft to open the <b>Sign Picker</b> menu and choose which sign to place directly at that block's Y (no floating, no pillars by default)!
+          In the Minecraft <b>Sign Picker</b>: <b>Left-click</b> places an independent copy (unlimited identical signs!) · <b>Right-click</b> moves the original.
           Click a <b>direction badge</b> to flip, a <b>board</b> to edit, or a <b>lane divider bar</b> to merge/split.
         </div>
       </div>
@@ -974,15 +980,16 @@
       const copy = JSON.parse(JSON.stringify(d));
       copy.id = null;
       copy.revision = 0;
+      copy.placed = false;
       copy.label = copy.label ? `${copy.label} (Copy)` : "";
       copy.sections.forEach(s => normalizePanels(s));
       state.selectedId = "__new__";
       state.draft = copy;
-      state.anchorEdited = true;
+      state.anchorEdited = false;
       markDirty();
       renderSidebar();
       renderEditor();
-      toast("Duplicated gantry — edit & click Save & Sync to create a new copy!");
+      toast("Duplicated as unplaced blueprint — edit & Save & Sync, then place in Minecraft!");
     };
     if ($("btnCopyPlace")) {
       $("btnCopyPlace").onclick = () => {
@@ -1206,6 +1213,7 @@
       }
       d.axis = m.axis;
     }
+    d.placed = m.placed;
     d.revision = m.revision;
     return true;
   }
@@ -1240,6 +1248,7 @@
           z0: d.z0,
           axis: d.axis,
           includePillars: Boolean(d.includePillars),
+          placed: Boolean(d.placed),
           sections: d.sections
         }
       };
@@ -1248,7 +1257,9 @@
       const saved = res.sign;
       state.dirty = false;
       state.anchorEdited = false;
-      toast(`Updated #${saved.id} [${patternOf(d)}] in-place (rev ${saved.revision})!`);
+      toast(d.placed
+        ? `Updated #${saved.id} [${patternOf(d)}] in-place (rev ${saved.revision})!`
+        : `Saved unplaced blueprint #${saved.id} — open Sign Picker in Minecraft to place it!`);
       await loadSigns();
       selectSign(saved.id, true);
     } catch (e) {
