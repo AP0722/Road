@@ -138,7 +138,8 @@
     selectedSecIdx: 0,
     selectedBoardIdx: 0,
     dirty: false,
-    anchorEdited: false
+    anchorEdited: false,
+    confirmDeleteId: null
   };
 
   const $ = id => document.getElementById(id);
@@ -370,6 +371,7 @@
         axis,
         includePillars: Boolean(sp.includePillars),
         placed: sp.placed !== false,
+        hiddenPillars: Array.isArray(sp.hiddenPillars) ? sp.hiddenPillars.map(Number).filter(n => Number.isInteger(n) && n >= 0) : [],
         sections: sp.sections,
         revision: row.revision || 0
       };
@@ -392,6 +394,7 @@
       axis,
       includePillars: false,
       placed: true,
+      hiddenPillars: [],
       sections,
       revision: row.revision || 0
     };
@@ -465,6 +468,7 @@
       axis: "EW",
       includePillars: false,
       placed: false,
+      hiddenPillars: [],
       sections: [makeSection("SOUTH", [3, 3], [[0, 1]], 0, 0)],
       revision: 0
     };
@@ -492,11 +496,28 @@
       const m = migrateSpec(s);
       const el = document.createElement("div");
       el.className = "gantry-item" + (state.selectedId === s.id ? " selected" : "");
+      const isConfirm = state.confirmDeleteId === s.id;
       el.innerHTML = `
-        <div class="top"><span>#${s.id} ${esc(s.label || "")}</span><span style="color:${m.placed ? "var(--accent)" : "#fbbf24"};font-size:11px;">${m.placed ? `r${s.revision}` : "UNPLACED"}</span></div>
+        <div class="top">
+          <span>#${s.id} ${esc(s.label || "")}</span>
+          <span style="display:flex;align-items:center;gap:5px;">
+            <span style="color:${m.placed ? "var(--accent)" : "#fbbf24"};font-size:11px;">${m.placed ? `r${s.revision}` : "UNPLACED"}</span>
+            <button type="button" class="small danger" data-delitem="${esc(s.id)}" style="padding:1px 5px;font-size:11px;" title="Delete gantry #${esc(s.id)}">${isConfirm ? "Sure?" : "🗑"}</button>
+          </span>
+        </div>
         <div class="meta">${m.placed ? `${esc(m.worldName)} (${m.x0}, Y=${m.roadY}, ${m.z0})` : "Unplaced blueprint"} · ${m.axis} [${patternOf(m)}]</div>
       `;
-      el.onclick = () => selectSign(s.id);
+      el.onclick = e => {
+        if (e.target.closest("[data-delitem]")) return;
+        selectSign(s.id);
+      };
+      const delBtn = el.querySelector("[data-delitem]");
+      if (delBtn) {
+        delBtn.onclick = e => {
+          e.stopPropagation();
+          deleteById(s.id);
+        };
+      }
       list.appendChild(el);
     }
   }
@@ -592,8 +613,12 @@
       });
 
       if (draft.includePillars) {
+        const hiddenSet = new Set(Array.isArray(draft.hiddenPillars) ? draft.hiddenPillars : []);
+        const capStartU = (sIdx === 0 && hiddenSet.has(0)) ? (lay.uLeft + 1) : lay.uLeft;
+        const capEndU = (sIdx === draft.sections.length - 1 && hiddenSet.has(draft.sections.length)) ? (lay.uRight - 1) : lay.uRight;
+        const capW = Math.max(0, capEndU - capStartU + 1) * scale;
         parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoardTop + 4}" width="${(lay.innerWidth+1)*scale}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
-        parts.push(`<rect x="${secX}" y="${yCap}" width="${secW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+        parts.push(`<rect x="${uToX(capStartU)}" y="${yCap}" width="${capW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
       } else if (minSignU <= maxSignU) {
         const spanW = (maxSignU - minSignU + 1) * scale;
         parts.push(`<rect x="${uToX(minSignU)}" y="${yBoardTop + 4}" width="${spanW}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
@@ -705,15 +730,29 @@
         parts.push(`</g>`);
       }
 
-      // Pillars (ONLY drawn when draft.includePillars is true!)
+      // Pillars (ONLY drawn when draft.includePillars is true — click any pillar to toggle ON/OFF!)
       if (draft.includePillars) {
-        parts.push(`<rect data-pillar="true" x="${uToX(lay.uLeft)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+        const hiddenSet = new Set(Array.isArray(draft.hiddenPillars) ? draft.hiddenPillars : []);
+        const drawPillar = (pIdx, uPos) => {
+          const isHidden = hiddenSet.has(pIdx);
+          const px = uToX(uPos) + scale * 0.26;
+          const pw = scale * 0.48;
+          const ph = bPxH + arrowAreaH + roadH;
+          const pName = pIdx === 0 ? "Left" : (pIdx === draft.sections.length ? "Right" : "Middle");
+          parts.push(`<g class="clickable" data-togglepillar="${pIdx}" data-pillar-visible="${!isHidden}">`);
+          parts.push(`<title>Click to ${isHidden ? "SHOW" : "REMOVE"} Pillar P${pIdx+1} (${pName})</title>`);
+          if (isHidden) {
+            parts.push(`<rect data-pillar="hidden" x="${px}" y="${yBoardTop}" width="${pw}" height="${ph}" fill="transparent" stroke="#f87171" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.55"/>`);
+            parts.push(`<text x="${uToX(uPos)+scale/2}" y="${svgH-6}" fill="#94a3b8" font-size="8.5" text-anchor="middle">P${pIdx+1}(off)</text>`);
+          } else {
+            parts.push(`<rect data-pillar="true" x="${px}" y="${yBoardTop}" width="${pw}" height="${ph}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+            parts.push(`<text x="${uToX(uPos)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${pIdx+1}</text>`);
+          }
+          parts.push(`</g>`);
+        };
+        drawPillar(sIdx, lay.uLeft);
         if (sIdx === draft.sections.length - 1) {
-          parts.push(`<rect data-pillar="true" x="${uToX(lay.uRight)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
-        }
-        parts.push(`<text x="${uToX(lay.uLeft)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+1}</text>`);
-        if (sIdx === draft.sections.length - 1) {
-          parts.push(`<text x="${uToX(lay.uRight)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+2}</text>`);
+          drawPillar(sIdx + 1, lay.uRight);
         }
       }
     });
@@ -730,6 +769,8 @@
     }
     const d = state.draft;
     if (state.selectedSecIdx >= d.sections.length) state.selectedSecIdx = 0;
+    if (!Array.isArray(d.hiddenPillars)) d.hiddenPillars = [];
+    d.hiddenPillars = d.hiddenPillars.filter(idx => idx >= 0 && idx <= d.sections.length);
     d.sections.forEach(s => { s.facing = normForAxis(d.axis, s.facing); normalizePanels(s); });
     const sec = d.sections[state.selectedSecIdx];
     if (state.selectedBoardIdx >= sec.panels.length) state.selectedBoardIdx = 0;
@@ -738,6 +779,8 @@
     const sLay = secLayouts[state.selectedSecIdx];
     const boardW = sLay.laneCoords[board.endLane].endU - sLay.laneCoords[board.startLane].startU + 1;
     const am = AXIS_META[d.axis];
+    const hiddenSet = new Set(d.hiddenPillars);
+    const isDelConfirm = d.id && state.confirmDeleteId === d.id;
 
     main.innerHTML = `
       <div class="card">
@@ -747,10 +790,23 @@
             <button id="btnTogglePillars" type="button" class="small ${d.includePillars ? "active" : ""}">Pillars: ${d.includePillars ? "ON" : "OFF"}</button>
             <button id="btnDupGantry" type="button" class="small">📄 Duplicate Gantry</button>
             ${d.id ? `<button id="btnCopyPlace" type="button" class="small">📋 Copy /tsign place ${esc(d.id)}</button>` : ""}
-            ${d.id ? `<button id="btnDelete" type="button" class="small danger">🗑 Delete &amp; Restore</button>` : ""}
+            ${d.id ? `<button id="btnDelete" type="button" class="small danger">${isDelConfirm ? `⚠ Click again to delete #${esc(d.id)}` : "🗑 Delete & Restore"}</button>` : ""}
           </div>
         </div>
         <div class="preview-wrap">${buildContinuousSvg(d)}</div>
+        ${d.includePillars ? `
+        <div class="row" style="margin-top:10px;padding:8px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;gap:6px;">
+          <span style="font-size:11px;font-weight:600;color:var(--muted);">Pillars (click to remove/restore any):</span>
+          ${Array.from({ length: d.sections.length + 1 }, (_, pi) => {
+            const role = pi === 0 ? "Left" : (pi === d.sections.length ? "Right" : "Middle");
+            const on = !hiddenSet.has(pi);
+            return `<button type="button" class="small ${on ? "active" : ""}" data-togglepillar="${pi}">P${pi+1} (${role}): ${on ? "ON" : "OFF"}</button>`;
+          }).join("")}
+          ${d.sections.length >= 2 ? `
+            <button id="btnOuterPillars" type="button" class="small" style="margin-left:auto;">Outer Pillars Only</button>
+            <button id="btnAllPillars" type="button" class="small">All Pillars</button>
+          ` : ""}
+        </div>` : ""}
         <div class="preview-hint">
           ${d.id && !d.placed
             ? `<b style="color:#fbbf24;">Unplaced blueprint</b> — won't overwrite any existing sign! Right-click where you want it with <code>/tsign wand</code> in Minecraft and click it in the Sign Picker.<br/>`
@@ -1004,7 +1060,31 @@
         }
       };
     }
-    if ($("btnDelete")) $("btnDelete").onclick = deleteCurrent;
+    if ($("btnDelete")) $("btnDelete").onclick = () => deleteById(d.id);
+    document.querySelectorAll("[data-togglepillar]").forEach(el => {
+      el.onclick = () => {
+        const pi = Number(el.dataset.togglepillar);
+        const set = new Set(Array.isArray(d.hiddenPillars) ? d.hiddenPillars : []);
+        if (set.has(pi)) set.delete(pi);
+        else set.add(pi);
+        d.hiddenPillars = Array.from(set).sort((a, b) => a - b);
+        markDirty(); renderEditor();
+      };
+    });
+    if ($("btnOuterPillars")) {
+      $("btnOuterPillars").onclick = () => {
+        const mid = [];
+        for (let i = 1; i < d.sections.length; i++) mid.push(i);
+        d.hiddenPillars = mid;
+        markDirty(); renderEditor();
+      };
+    }
+    if ($("btnAllPillars")) {
+      $("btnAllPillars").onclick = () => {
+        d.hiddenPillars = [];
+        markDirty(); renderEditor();
+      };
+    }
 
     // Section strip controls
     document.querySelectorAll("[data-sels]").forEach(el => {
@@ -1249,6 +1329,7 @@
           axis: d.axis,
           includePillars: Boolean(d.includePillars),
           placed: Boolean(d.placed),
+          hiddenPillars: Array.isArray(d.hiddenPillars) ? d.hiddenPillars.slice().sort((a, b) => a - b) : [],
           sections: d.sections
         }
       };
@@ -1297,18 +1378,39 @@
     } catch (_) { /* silent background poll */ }
   }
 
-  async function deleteCurrent() {
-    if (!state.draft || !state.draft.id) return;
-    if (!confirm(`Delete gantry #${state.draft.id} and restore original blocks in Minecraft?`)) return;
+  let confirmDeleteTimer = null;
+  async function deleteById(id) {
+    if (!id) return;
+    if (state.confirmDeleteId !== id) {
+      state.confirmDeleteId = id;
+      clearTimeout(confirmDeleteTimer);
+      confirmDeleteTimer = setTimeout(() => {
+        if (state.confirmDeleteId === id) {
+          state.confirmDeleteId = null;
+          renderSidebar();
+          if (state.draft && state.draft.id === id) renderEditor();
+        }
+      }, 4000);
+      renderSidebar();
+      if (state.draft && state.draft.id === id) renderEditor();
+      toast(`Click delete again to permanently delete #${id}`);
+      return;
+    }
+    clearTimeout(confirmDeleteTimer);
+    state.confirmDeleteId = null;
     try {
-      await apiPost({ action: "delete", id: state.draft.id });
-      toast(`Deleted #${state.draft.id} — restoring blocks in Minecraft!`);
-      state.selectedId = null; state.draft = null; state.dirty = false;
-      $("btnSave").disabled = true;
+      await apiPost({ action: "delete", id });
+      toast(`Deleted #${id} — restoring blocks in Minecraft!`);
+      if (state.selectedId === id) {
+        state.selectedId = null; state.draft = null; state.dirty = false;
+        $("btnSave").disabled = true;
+      }
       await loadSigns();
       renderEditor();
     } catch (e) {
       toast("Delete failed: " + e.message, true);
+      renderSidebar();
+      if (state.draft && state.draft.id === id) renderEditor();
     }
   }
 
