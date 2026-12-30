@@ -134,11 +134,12 @@
   let state = {
     signs: [],
     selectedId: null,
-    draft: null,        // { id, label, worldName, x0, roadY, z0, axis, sections: [...], revision }
+    draft: null,        // { id, label, worldName, x0, roadY, z0, axis, includePillars, placed, hiddenPillars, instances: [...], sections: [...], revision }
     selectedSecIdx: 0,
     selectedBoardIdx: 0,
     dirty: false,
     anchorEdited: false,
+    instancesEdited: false,
     confirmDeleteId: null
   };
 
@@ -356,22 +357,56 @@
     return { zh, zhScale, zhYOffset, en, enScale, enYOffset };
   }
 
+  function normalizeInstances(rawList, fallback) {
+    if (!Array.isArray(rawList)) return [];
+    const seen = new Set();
+    let seq = 1;
+    const out = [];
+    for (const item of rawList) {
+      if (!item || typeof item !== "object") continue;
+      let iid = String(item.instanceId || "").trim().toLowerCase();
+      if (!iid || seen.has(iid)) {
+        while (seen.has("p" + seq)) seq++;
+        iid = "p" + seq;
+      }
+      seen.add(iid);
+      const iaxis = AXIS_META[item.axis] ? item.axis : (fallback.axis || "EW");
+      out.push({
+        instanceId: iid,
+        worldName: item.worldName || fallback.worldName || "world",
+        x0: Number.isFinite(Number(item.x0)) ? parseInt(item.x0, 10) : (fallback.x0 || 0),
+        roadY: Number.isFinite(Number(item.roadY)) ? parseInt(item.roadY, 10) : (fallback.roadY || 64),
+        z0: Number.isFinite(Number(item.z0)) ? parseInt(item.z0, 10) : (fallback.z0 || 0),
+        axis: iaxis
+      });
+    }
+    return out;
+  }
+
   function migrateSpec(row) {
     const sp = JSON.parse(JSON.stringify(row.spec || {}));
     if (Array.isArray(sp.sections) && sp.sections.length > 0) {
       const axis = AXIS_META[sp.axis] ? sp.axis : "EW";
+      const worldName = sp.worldName || row.world_name || "world";
+      const x0 = sp.x0 ?? row.mx ?? 0;
+      const roadY = sp.roadY ?? row.road_y ?? 64;
+      const z0 = sp.z0 ?? row.mz ?? 0;
+      const instances = Array.isArray(sp.instances)
+        ? normalizeInstances(sp.instances, { worldName, x0, roadY, z0, axis })
+        : (sp.placed !== false ? [{ instanceId: "p1", worldName, x0, roadY, z0, axis }] : []);
       sp.sections.forEach(s => { s.facing = normForAxis(axis, s.facing); normalizePanels(s); });
       return {
         id: row.id,
         label: row.label || "",
-        worldName: row.world_name || sp.worldName || "world",
-        x0: sp.x0 ?? row.mx ?? 0,
-        roadY: sp.roadY ?? row.road_y ?? 64,
-        z0: sp.z0 ?? row.mz ?? 0,
+        worldName: instances.length ? instances[0].worldName : worldName,
+        x0: instances.length ? instances[0].x0 : x0,
+        roadY: instances.length ? instances[0].roadY : roadY,
+        z0: instances.length ? instances[0].z0 : z0,
         axis,
         includePillars: Boolean(sp.includePillars),
-        placed: sp.placed !== false,
+        placed: instances.length > 0,
         hiddenPillars: Array.isArray(sp.hiddenPillars) ? sp.hiddenPillars.map(Number).filter(n => Number.isInteger(n) && n >= 0) : [],
+        instances,
         sections: sp.sections,
         revision: row.revision || 0
       };
@@ -386,15 +421,18 @@
     const pSpan = pLay.totalGantryWidth - 1;
     const x0 = (row.mx ?? sp.mx ?? 0) - pSpan * AXIS_META[axis].dx;
     const z0 = (row.mz ?? sp.mz ?? 0) - pSpan * AXIS_META[axis].dz;
+    const worldName = row.world_name || sp.worldName || "world";
+    const roadY = row.road_y ?? sp.roadY ?? 64;
     return {
       id: row.id,
       label: row.label || "",
-      worldName: row.world_name || sp.worldName || "world",
-      x0, roadY: row.road_y ?? sp.roadY ?? 64, z0,
+      worldName,
+      x0, roadY, z0,
       axis,
       includePillars: false,
       placed: true,
       hiddenPillars: [],
+      instances: [{ instanceId: "p1", worldName, x0, roadY, z0, axis }],
       sections,
       revision: row.revision || 0
     };
@@ -455,6 +493,7 @@
     }
     state.dirty = false;
     state.anchorEdited = false;
+    state.instancesEdited = false;
     $("btnSave").disabled = false;
     $("btnSave").textContent = "☁ Save & Sync to Minecraft";
     renderSidebar();
@@ -469,12 +508,14 @@
       includePillars: false,
       placed: false,
       hiddenPillars: [],
+      instances: [],
       sections: [makeSection("SOUTH", [3, 3], [[0, 1]], 0, 0)],
       revision: 0
     };
     state.selectedSecIdx = 0;
     state.selectedBoardIdx = 0;
     state.anchorEdited = false;
+    state.instancesEdited = false;
     markDirty();
     renderSidebar();
     renderEditor();
@@ -494,6 +535,12 @@
     }
     for (const s of filtered) {
       const m = migrateSpec(s);
+      const count = m.instances.length;
+      const locMeta = count === 0
+        ? "Unplaced blueprint"
+        : (count === 1
+          ? `${esc(m.instances[0].worldName)} (${m.instances[0].x0}, Y=${m.instances[0].roadY}, ${m.instances[0].z0})`
+          : `${count} locations (last: ${m.instances[count - 1].x0}, Y=${m.instances[count - 1].roadY}, ${m.instances[count - 1].z0})`);
       const el = document.createElement("div");
       el.className = "gantry-item" + (state.selectedId === s.id ? " selected" : "");
       const isConfirm = state.confirmDeleteId === s.id;
@@ -501,11 +548,11 @@
         <div class="top">
           <span>#${s.id} ${esc(s.label || "")}</span>
           <span style="display:flex;align-items:center;gap:5px;">
-            <span style="color:${m.placed ? "var(--accent)" : "#fbbf24"};font-size:11px;">${m.placed ? `r${s.revision}` : "UNPLACED"}</span>
+            <span style="color:${count > 0 ? "var(--accent)" : "#fbbf24"};font-size:11px;" title="rev ${s.revision}">${count > 0 ? `${count} placed` : "UNPLACED"}</span>
             <button type="button" class="small danger" data-delitem="${esc(s.id)}" style="padding:1px 5px;font-size:11px;" title="Delete gantry #${esc(s.id)}">${isConfirm ? "Sure?" : "🗑"}</button>
           </span>
         </div>
-        <div class="meta">${m.placed ? `${esc(m.worldName)} (${m.x0}, Y=${m.roadY}, ${m.z0})` : "Unplaced blueprint"} · ${m.axis} [${patternOf(m)}]</div>
+        <div class="meta">${locMeta} · ${m.axis} [${patternOf(m)}]</div>
       `;
       el.onclick = e => {
         if (e.target.closest("[data-delitem]")) return;
@@ -761,6 +808,60 @@
     return parts.join("");
   }
 
+  function renderPlacedInstancesHtml(d) {
+    const insts = Array.isArray(d.instances) ? d.instances : [];
+    const header = `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;">
+      <span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;">Placed Locations (${insts.length})</span>
+      <span style="font-size:11px;color:var(--muted);">Editing this gantry updates ALL ${insts.length} placed cop${insts.length === 1 ? "y" : "ies"} in-place!</span>
+    </div>`;
+    if (insts.length === 0) {
+      return header + `<div style="font-size:11px;color:#fbbf24;padding:4px 0;">0 locations placed — open the Sign Picker in Minecraft (<code>/tsign wand</code>) or run <code>/tsign place ${esc(d.id || "&lt;id&gt;")}</code> to place copies.</div>`;
+    }
+    return header + `<div style="display:flex;flex-direction:column;gap:5px;">` + insts.map(inst => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;background:#0f172a;border:1px solid var(--border);border-radius:6px;">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap;">
+          <span style="font-weight:700;color:var(--accent);">${esc(inst.instanceId)}</span>
+          <span style="padding:1px 6px;border-radius:4px;background:rgba(56,189,248,0.16);color:#7dd3fc;font-size:11px;font-weight:600;">${esc(inst.axis)}</span>
+          <span style="color:var(--text);">${esc(inst.worldName)} (${inst.x0}, Y=${inst.roadY}, ${inst.z0})</span>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="small" data-previnst="${esc(inst.instanceId)}" title="Switch preview axis to match ${esc(inst.instanceId)}">Preview Axis</button>
+          <button type="button" class="small danger" data-reminst="${esc(inst.instanceId)}" title="Remove only ${esc(inst.instanceId)} (keeps gantry & other copies)">× Remove</button>
+        </div>
+      </div>
+    `).join("") + `</div>`;
+  }
+
+  function bindInstanceListEvents(d) {
+    document.querySelectorAll("[data-previnst]").forEach(btn => {
+      btn.onclick = () => {
+        const iid = btn.dataset.previnst;
+        const inst = (d.instances || []).find(x => x.instanceId === iid);
+        if (!inst || !AXIS_META[inst.axis]) return;
+        const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
+        const newAm = AXIS_META[inst.axis];
+        if ((oldAm.dx !== 0) !== (newAm.dx !== 0)) {
+          d.sections.forEach(s => {
+            s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
+          });
+        }
+        d.axis = inst.axis;
+        renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-reminst]").forEach(btn => {
+      btn.onclick = () => {
+        const iid = btn.dataset.reminst;
+        d.instances = (d.instances || []).filter(x => x.instanceId !== iid);
+        d.placed = d.instances.length > 0;
+        state.instancesEdited = true;
+        markDirty();
+        renderEditor();
+        toast(`Marked copy ${iid} for removal — click Save & Sync to remove it in Minecraft!`);
+      };
+    });
+  }
+
   function renderEditor() {
     const main = $("editorMain");
     if (!state.draft) {
@@ -770,6 +871,8 @@
     const d = state.draft;
     if (state.selectedSecIdx >= d.sections.length) state.selectedSecIdx = 0;
     if (!Array.isArray(d.hiddenPillars)) d.hiddenPillars = [];
+    if (!Array.isArray(d.instances)) d.instances = [];
+    d.placed = d.instances.length > 0;
     d.hiddenPillars = d.hiddenPillars.filter(idx => idx >= 0 && idx <= d.sections.length);
     d.sections.forEach(s => { s.facing = normForAxis(d.axis, s.facing); normalizePanels(s); });
     const sec = d.sections[state.selectedSecIdx];
@@ -785,7 +888,7 @@
     main.innerHTML = `
       <div class="card">
         <div class="card-title">
-          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks · ${d.includePillars ? "Pillars ON" : "No Pillars"}${d.placed ? "" : " · Unplaced Blueprint"}</span>
+          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks · ${d.includePillars ? "Pillars ON" : "No Pillars"} · ${d.instances.length > 0 ? `${d.instances.length} placed` : "Unplaced Blueprint"}</span>
           <div class="row" style="gap:6px;">
             <button id="btnTogglePillars" type="button" class="small ${d.includePillars ? "active" : ""}">Pillars: ${d.includePillars ? "ON" : "OFF"}</button>
             <button id="btnDupGantry" type="button" class="small">📄 Duplicate Gantry</button>
@@ -808,11 +911,11 @@
           ` : ""}
         </div>` : ""}
         <div class="preview-hint">
-          ${d.id && !d.placed
-            ? `<b style="color:#fbbf24;">Unplaced blueprint</b> — won't overwrite any existing sign! Right-click where you want it with <code>/tsign wand</code> in Minecraft and click it in the Sign Picker.<br/>`
+          ${d.id && d.instances.length === 0
+            ? `<b style="color:#fbbf24;">Unplaced blueprint</b> — right-click where you want it with <code>/tsign wand</code> in Minecraft and click it in the Sign Picker.<br/>`
             : ""}
           <b>Exact /tdt order:</b> English ON TOP (<code>+0.75</code>, scale <code>1.5</code>) · Chinese ON BOTTOM (<code>+0.125</code>, scale <code>2.5</code>).
-          In the Minecraft <b>Sign Picker</b>: <b>Left-click</b> places an independent copy (unlimited identical signs!) · <b>Right-click</b> moves the original.
+          In the Minecraft <b>Sign Picker</b>: <b>Left-click</b> places <b>another copy of this same gantry</b> (editing here updates ALL copies!) · <b>Right-click</b> moves the last copy · <b>Shift+Left-click</b> removes only one copy.
           Click a <b>direction badge</b> to flip, a <b>board</b> to edit, or a <b>lane divider bar</b> to merge/split.
         </div>
       </div>
@@ -859,6 +962,9 @@
           <div class="field" style="width:96px;"><label>${d.includePillars ? "Road Y" : "Sign Bottom Y"}</label><input id="inpY" type="number" value="${d.roadY}" /></div>
           <div class="field" style="width:86px;"><label>Anchor Z</label><input id="inpZ0" type="number" value="${d.z0}" /></div>
           <div class="field"><label>Shift Anchor</label><div class="row" style="gap:4px;"><button id="btnShiftL" type="button" class="small">←</button><button id="btnShiftR" type="button" class="small">→</button></div></div>
+        </div>
+        <div id="placedInstancesList" style="margin-top:12px;padding:10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;">
+          ${renderPlacedInstancesHtml(d)}
         </div>
       </div>
 
@@ -981,6 +1087,7 @@
 
   function bindEditorEvents(d, sec) {
     const getBoard = () => sec.panels[state.selectedBoardIdx];
+    bindInstanceListEvents(d);
     // SVG interactive clicks
     document.querySelectorAll("svg [data-flipsec]").forEach(el => {
       el.onclick = () => {
@@ -1037,11 +1144,13 @@
       copy.id = null;
       copy.revision = 0;
       copy.placed = false;
+      copy.instances = [];
       copy.label = copy.label ? `${copy.label} (Copy)` : "";
       copy.sections.forEach(s => normalizePanels(s));
       state.selectedId = "__new__";
       state.draft = copy;
       state.anchorEdited = false;
+      state.instancesEdited = false;
       markDirty();
       renderSidebar();
       renderEditor();
@@ -1159,9 +1268,20 @@
       };
     });
 
+    const syncSingleInstAnchor = () => {
+      state.anchorEdited = true;
+      if (Array.isArray(d.instances) && d.instances.length === 1) {
+        d.instances[0].worldName = d.worldName;
+        d.instances[0].x0 = d.x0;
+        d.instances[0].roadY = d.roadY;
+        d.instances[0].z0 = d.z0;
+        d.instances[0].axis = d.axis;
+        state.instancesEdited = true;
+      }
+    };
     const bindNum = (id, fn) => { $(id).onchange = e => { fn(parseInt(e.target.value, 10) || 0); markDirty(); renderEditor(); }; };
     $("inpLabel").oninput = e => { d.label = e.target.value; markDirty(); };
-    $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; state.anchorEdited = true; markDirty(); };
+    $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; syncSingleInstAnchor(); markDirty(); renderEditor(); };
     $("selAxis").onchange = e => {
       const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
       const oldParallel = oldAm.dx !== 0;
@@ -1173,14 +1293,14 @@
           s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
         });
       }
-      state.anchorEdited = true;
+      syncSingleInstAnchor();
       markDirty(); renderEditor();
     };
-    bindNum("inpX0", v => { d.x0 = v; state.anchorEdited = true; });
-    bindNum("inpY", v => { d.roadY = v; state.anchorEdited = true; });
-    bindNum("inpZ0", v => { d.z0 = v; state.anchorEdited = true; });
-    $("btnShiftL").onclick = () => { d.x0 -= AXIS_META[d.axis].dx; d.z0 -= AXIS_META[d.axis].dz; state.anchorEdited = true; markDirty(); renderEditor(); };
-    $("btnShiftR").onclick = () => { d.x0 += AXIS_META[d.axis].dx; d.z0 += AXIS_META[d.axis].dz; state.anchorEdited = true; markDirty(); renderEditor(); };
+    bindNum("inpX0", v => { d.x0 = v; syncSingleInstAnchor(); });
+    bindNum("inpY", v => { d.roadY = v; syncSingleInstAnchor(); });
+    bindNum("inpZ0", v => { d.z0 = v; syncSingleInstAnchor(); });
+    $("btnShiftL").onclick = () => { d.x0 -= AXIS_META[d.axis].dx; d.z0 -= AXIS_META[d.axis].dz; syncSingleInstAnchor(); markDirty(); renderEditor(); };
+    $("btnShiftR").onclick = () => { d.x0 += AXIS_META[d.axis].dx; d.z0 += AXIS_META[d.axis].dz; syncSingleInstAnchor(); markDirty(); renderEditor(); };
 
     $("selSecFacing").onchange = e => { sec.facing = e.target.value; markDirty(); renderEditor(); };
     $("selType").onchange = e => { sec.signType = e.target.value; markDirty(); renderEditor(); };
@@ -1276,26 +1396,34 @@
     });
   }
 
-  function syncLiveAnchorIntoDraft(d, latestRow) {
+  function syncLiveInstancesIntoDraft(d, latestRow) {
     if (!latestRow || (latestRow.revision || 0) <= (d.revision || 0)) return false;
     const m = migrateSpec(latestRow);
-    d.worldName = m.worldName;
-    d.x0 = m.x0;
-    d.roadY = m.roadY;
-    d.z0 = m.z0;
-    if (m.axis !== d.axis) {
-      const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
-      const newAm = AXIS_META[m.axis] || AXIS_META.EW;
-      if ((oldAm.dx !== 0) !== (newAm.dx !== 0)) {
-        d.sections.forEach(s => {
-          s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
-        });
-      }
-      d.axis = m.axis;
+    let changed = false;
+    if (!state.instancesEdited) {
+      d.instances = m.instances;
+      d.placed = m.instances.length > 0;
+      changed = true;
     }
-    d.placed = m.placed;
+    if (!state.anchorEdited) {
+      d.worldName = m.worldName;
+      d.x0 = m.x0;
+      d.roadY = m.roadY;
+      d.z0 = m.z0;
+      if (m.axis !== d.axis) {
+        const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
+        const newAm = AXIS_META[m.axis] || AXIS_META.EW;
+        if ((oldAm.dx !== 0) !== (newAm.dx !== 0)) {
+          d.sections.forEach(s => {
+            s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
+          });
+        }
+        d.axis = m.axis;
+      }
+      changed = true;
+    }
     d.revision = m.revision;
-    return true;
+    return changed;
   }
 
   async function saveCurrent() {
@@ -1304,33 +1432,41 @@
     const btn = $("btnSave");
     btn.disabled = true; btn.textContent = "Syncing…";
     try {
-      // Preserve live in-game anchor if the user didn't manually change coordinates in this tab
-      if (d.id && !state.anchorEdited) {
+      // Preserve live in-game placed instances & anchor if the user didn't edit them in this tab
+      if (d.id && (!state.instancesEdited || !state.anchorEdited)) {
         try {
           const check = await apiPost({ action: "list" });
           const latest = (check.signs || []).find(s => s.id === d.id);
-          if (latest) syncLiveAnchorIntoDraft(d, latest);
+          if (latest) syncLiveInstancesIntoDraft(d, latest);
         } catch (_) { /* continue with current draft if pre-check fails */ }
       }
+
+      const insts = Array.isArray(d.instances) ? d.instances : [];
+      const first = insts.length > 0 ? insts[0] : null;
+      const topWorld = first ? first.worldName : d.worldName;
+      const topX0 = first ? first.x0 : d.x0;
+      const topY = first ? first.roadY : d.roadY;
+      const topZ0 = first ? first.z0 : d.z0;
 
       const payload = {
         action: "upsert",
         label: d.label,
-        world_name: d.worldName,
-        x0: d.x0,
-        road_y: d.roadY,
-        z0: d.z0,
+        world_name: topWorld,
+        x0: topX0,
+        road_y: topY,
+        z0: topZ0,
         spec: {
-          version: 3,
-          worldName: d.worldName,
-          x0: d.x0,
-          roadY: d.roadY,
-          z0: d.z0,
+          version: 4,
+          worldName: topWorld,
+          x0: topX0,
+          roadY: topY,
+          z0: topZ0,
           axis: d.axis,
           includePillars: Boolean(d.includePillars),
-          placed: Boolean(d.placed),
+          placed: insts.length > 0,
           hiddenPillars: Array.isArray(d.hiddenPillars) ? d.hiddenPillars.slice().sort((a, b) => a - b) : [],
-          sections: d.sections
+          sections: d.sections,
+          instances: insts
         }
       };
       if (d.id) payload.id = d.id;
@@ -1338,9 +1474,10 @@
       const saved = res.sign;
       state.dirty = false;
       state.anchorEdited = false;
-      toast(d.placed
-        ? `Updated #${saved.id} [${patternOf(d)}] in-place (rev ${saved.revision})!`
-        : `Saved unplaced blueprint #${saved.id} — open Sign Picker in Minecraft to place it!`);
+      state.instancesEdited = false;
+      toast(insts.length > 0
+        ? `Updated #${saved.id} [${patternOf(d)}] — ${insts.length} placed cop${insts.length === 1 ? "y" : "ies"} (rev ${saved.revision})!`
+        : `Saved unplaced blueprint #${saved.id} — open Sign Picker in Minecraft to place copies!`);
       await loadSigns();
       selectSign(saved.id, true);
     } catch (e) {
@@ -1365,13 +1502,19 @@
         if (latest && (latest.revision || 0) > (state.draft.revision || 0)) {
           if (!state.dirty) {
             selectSign(state.draft.id, true);
-          } else if (!state.anchorEdited) {
-            syncLiveAnchorIntoDraft(state.draft, latest);
-            if ($("inpWorld")) $("inpWorld").value = state.draft.worldName;
-            if ($("inpX0")) $("inpX0").value = state.draft.x0;
-            if ($("inpY")) $("inpY").value = state.draft.roadY;
-            if ($("inpZ0")) $("inpZ0").value = state.draft.z0;
-            if ($("selAxis")) $("selAxis").value = state.draft.axis;
+          } else if (!state.instancesEdited || !state.anchorEdited) {
+            const changed = syncLiveInstancesIntoDraft(state.draft, latest);
+            if (changed) {
+              if ($("inpWorld")) $("inpWorld").value = state.draft.worldName;
+              if ($("inpX0")) $("inpX0").value = state.draft.x0;
+              if ($("inpY")) $("inpY").value = state.draft.roadY;
+              if ($("inpZ0")) $("inpZ0").value = state.draft.z0;
+              if ($("selAxis")) $("selAxis").value = state.draft.axis;
+              if ($("placedInstancesList")) {
+                $("placedInstancesList").innerHTML = renderPlacedInstancesHtml(state.draft);
+                bindInstanceListEvents(state.draft);
+              }
+            }
           }
         }
       }
