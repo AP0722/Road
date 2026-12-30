@@ -137,7 +137,8 @@
     draft: null,        // { id, label, worldName, x0, roadY, z0, axis, sections: [...], revision }
     selectedSecIdx: 0,
     selectedBoardIdx: 0,
-    dirty: false
+    dirty: false,
+    anchorEdited: false
   };
 
   const $ = id => document.getElementById(id);
@@ -448,6 +449,7 @@
       state.selectedBoardIdx = 0;
     }
     state.dirty = false;
+    state.anchorEdited = false;
     $("btnSave").disabled = false;
     $("btnSave").textContent = "☁ Save & Sync to Minecraft";
     renderSidebar();
@@ -465,6 +467,7 @@
     };
     state.selectedSecIdx = 0;
     state.selectedBoardIdx = 0;
+    state.anchorEdited = true;
     markDirty();
     renderSidebar();
     renderEditor();
@@ -1056,7 +1059,7 @@
 
     const bindNum = (id, fn) => { $(id).onchange = e => { fn(parseInt(e.target.value, 10) || 0); markDirty(); renderEditor(); }; };
     $("inpLabel").oninput = e => { d.label = e.target.value; markDirty(); };
-    $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; markDirty(); };
+    $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; state.anchorEdited = true; markDirty(); };
     $("selAxis").onchange = e => {
       const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
       const oldParallel = oldAm.dx !== 0;
@@ -1068,13 +1071,14 @@
           s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
         });
       }
+      state.anchorEdited = true;
       markDirty(); renderEditor();
     };
-    bindNum("inpX0", v => d.x0 = v);
-    bindNum("inpY", v => d.roadY = v);
-    bindNum("inpZ0", v => d.z0 = v);
-    $("btnShiftL").onclick = () => { d.x0 -= AXIS_META[d.axis].dx; d.z0 -= AXIS_META[d.axis].dz; markDirty(); renderEditor(); };
-    $("btnShiftR").onclick = () => { d.x0 += AXIS_META[d.axis].dx; d.z0 += AXIS_META[d.axis].dz; markDirty(); renderEditor(); };
+    bindNum("inpX0", v => { d.x0 = v; state.anchorEdited = true; });
+    bindNum("inpY", v => { d.roadY = v; state.anchorEdited = true; });
+    bindNum("inpZ0", v => { d.z0 = v; state.anchorEdited = true; });
+    $("btnShiftL").onclick = () => { d.x0 -= AXIS_META[d.axis].dx; d.z0 -= AXIS_META[d.axis].dz; state.anchorEdited = true; markDirty(); renderEditor(); };
+    $("btnShiftR").onclick = () => { d.x0 += AXIS_META[d.axis].dx; d.z0 += AXIS_META[d.axis].dz; state.anchorEdited = true; markDirty(); renderEditor(); };
 
     $("selSecFacing").onchange = e => { sec.facing = e.target.value; markDirty(); renderEditor(); };
     $("selType").onchange = e => { sec.signType = e.target.value; markDirty(); renderEditor(); };
@@ -1170,12 +1174,42 @@
     });
   }
 
+  function syncLiveAnchorIntoDraft(d, latestRow) {
+    if (!latestRow || (latestRow.revision || 0) <= (d.revision || 0)) return false;
+    const m = migrateSpec(latestRow);
+    d.worldName = m.worldName;
+    d.x0 = m.x0;
+    d.roadY = m.roadY;
+    d.z0 = m.z0;
+    if (m.axis !== d.axis) {
+      const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
+      const newAm = AXIS_META[m.axis] || AXIS_META.EW;
+      if ((oldAm.dx !== 0) !== (newAm.dx !== 0)) {
+        d.sections.forEach(s => {
+          s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
+        });
+      }
+      d.axis = m.axis;
+    }
+    d.revision = m.revision;
+    return true;
+  }
+
   async function saveCurrent() {
     if (!state.draft) return;
     const d = state.draft;
     const btn = $("btnSave");
     btn.disabled = true; btn.textContent = "Syncing…";
     try {
+      // Preserve live in-game anchor if the user didn't manually change coordinates in this tab
+      if (d.id && !state.anchorEdited) {
+        try {
+          const check = await apiPost({ action: "list" });
+          const latest = (check.signs || []).find(s => s.id === d.id);
+          if (latest) syncLiveAnchorIntoDraft(d, latest);
+        } catch (_) { /* continue with current draft if pre-check fails */ }
+      }
+
       const payload = {
         action: "upsert",
         label: d.label,
@@ -1198,7 +1232,8 @@
       const res = await apiPost(payload);
       const saved = res.sign;
       state.dirty = false;
-      toast(`Saved #${saved.id} [${patternOf(d)}] (rev ${saved.revision}) — updating in Minecraft!`);
+      state.anchorEdited = false;
+      toast(`Updated #${saved.id} [${patternOf(d)}] in-place (rev ${saved.revision})!`);
       await loadSigns();
       selectSign(saved.id, true);
     } catch (e) {
@@ -1206,6 +1241,34 @@
       btn.disabled = false;
       btn.textContent = "☁ Save & Sync*";
     }
+  }
+
+  async function pollAnchorUpdates() {
+    if (document.hidden) return;
+    try {
+      const data = await apiPost({ action: "list" });
+      state.signs = data.signs || [];
+      $("statusPill").textContent = `${state.signs.length} gantries online`;
+      $("statusPill").style.color = "#4ade80";
+      $("statusPill").style.borderColor = "rgba(74,222,128,0.4)";
+      renderSidebar();
+
+      if (state.draft && state.draft.id) {
+        const latest = state.signs.find(s => s.id === state.draft.id);
+        if (latest && (latest.revision || 0) > (state.draft.revision || 0)) {
+          if (!state.dirty) {
+            selectSign(state.draft.id, true);
+          } else if (!state.anchorEdited) {
+            syncLiveAnchorIntoDraft(state.draft, latest);
+            if ($("inpWorld")) $("inpWorld").value = state.draft.worldName;
+            if ($("inpX0")) $("inpX0").value = state.draft.x0;
+            if ($("inpY")) $("inpY").value = state.draft.roadY;
+            if ($("inpZ0")) $("inpZ0").value = state.draft.z0;
+            if ($("selAxis")) $("selAxis").value = state.draft.axis;
+          }
+        }
+      }
+    } catch (_) { /* silent background poll */ }
   }
 
   async function deleteCurrent() {
@@ -1229,6 +1292,7 @@
   $("searchBox").oninput = renderSidebar;
 
   loadSigns();
+  setInterval(pollAnchorUpdates, 5000);
 })();
 </script>
 </body>
