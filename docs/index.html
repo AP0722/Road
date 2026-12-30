@@ -139,7 +139,8 @@
     selectedBoardIdx: 0,
     dirty: false,
     anchorEdited: false,
-    instancesEdited: false,
+    removedInstanceIds: new Set(),
+    editedInstanceIds: new Set(),
     confirmDeleteId: null
   };
 
@@ -493,7 +494,8 @@
     }
     state.dirty = false;
     state.anchorEdited = false;
-    state.instancesEdited = false;
+    state.removedInstanceIds = new Set();
+    state.editedInstanceIds = new Set();
     $("btnSave").disabled = false;
     $("btnSave").textContent = "☁ Save & Sync to Minecraft";
     renderSidebar();
@@ -515,7 +517,8 @@
     state.selectedSecIdx = 0;
     state.selectedBoardIdx = 0;
     state.anchorEdited = false;
-    state.instancesEdited = false;
+    state.removedInstanceIds = new Set();
+    state.editedInstanceIds = new Set();
     markDirty();
     renderSidebar();
     renderEditor();
@@ -852,9 +855,11 @@
     document.querySelectorAll("[data-reminst]").forEach(btn => {
       btn.onclick = () => {
         const iid = btn.dataset.reminst;
-        d.instances = (d.instances || []).filter(x => x.instanceId !== iid);
+        const low = iid.toLowerCase();
+        state.removedInstanceIds.add(low);
+        state.editedInstanceIds.delete(low);
+        d.instances = (d.instances || []).filter(x => x.instanceId.toLowerCase() !== low);
         d.placed = d.instances.length > 0;
-        state.instancesEdited = true;
         markDirty();
         renderEditor();
         toast(`Marked copy ${iid} for removal — click Save & Sync to remove it in Minecraft!`);
@@ -1150,7 +1155,8 @@
       state.selectedId = "__new__";
       state.draft = copy;
       state.anchorEdited = false;
-      state.instancesEdited = false;
+      state.removedInstanceIds = new Set();
+      state.editedInstanceIds = new Set();
       markDirty();
       renderSidebar();
       renderEditor();
@@ -1276,7 +1282,7 @@
         d.instances[0].roadY = d.roadY;
         d.instances[0].z0 = d.z0;
         d.instances[0].axis = d.axis;
-        state.instancesEdited = true;
+        state.editedInstanceIds.add(d.instances[0].instanceId.toLowerCase());
       }
     };
     const bindNum = (id, fn) => { $(id).onchange = e => { fn(parseInt(e.target.value, 10) || 0); markDirty(); renderEditor(); }; };
@@ -1399,12 +1405,31 @@
   function syncLiveInstancesIntoDraft(d, latestRow) {
     if (!latestRow || (latestRow.revision || 0) <= (d.revision || 0)) return false;
     const m = migrateSpec(latestRow);
-    let changed = false;
-    if (!state.instancesEdited) {
-      d.instances = m.instances;
-      d.placed = m.instances.length > 0;
-      changed = true;
+    const localById = new Map();
+    for (const inst of (Array.isArray(d.instances) ? d.instances : [])) {
+      localById.set(String(inst.instanceId || "").toLowerCase(), inst);
     }
+
+    const merged = [];
+    const seen = new Set();
+    for (const srvInst of m.instances) {
+      const key = String(srvInst.instanceId || "").toLowerCase();
+      if (state.removedInstanceIds.has(key)) continue;
+      if (state.editedInstanceIds.has(key) && localById.has(key)) {
+        merged.push(localById.get(key));
+      } else {
+        merged.push(srvInst);
+      }
+      seen.add(key);
+    }
+    for (const [key, localInst] of localById.entries()) {
+      if (!seen.has(key) && !state.removedInstanceIds.has(key)) {
+        merged.push(localInst);
+      }
+    }
+
+    d.instances = merged;
+    d.placed = merged.length > 0;
     if (!state.anchorEdited) {
       d.worldName = m.worldName;
       d.x0 = m.x0;
@@ -1420,10 +1445,9 @@
         }
         d.axis = m.axis;
       }
-      changed = true;
     }
     d.revision = m.revision;
-    return changed;
+    return true;
   }
 
   async function saveCurrent() {
@@ -1432,8 +1456,8 @@
     const btn = $("btnSave");
     btn.disabled = true; btn.textContent = "Syncing…";
     try {
-      // Preserve live in-game placed instances & anchor if the user didn't edit them in this tab
-      if (d.id && (!state.instancesEdited || !state.anchorEdited)) {
+      // Always merge latest live placed instances before saving so stale tabs never wipe p2+
+      if (d.id) {
         try {
           const check = await apiPost({ action: "list" });
           const latest = (check.signs || []).find(s => s.id === d.id);
@@ -1448,6 +1472,23 @@
       const topY = first ? first.roadY : d.roadY;
       const topZ0 = first ? first.z0 : d.z0;
 
+      const specPayload = {
+        version: 4,
+        worldName: topWorld,
+        x0: topX0,
+        roadY: topY,
+        z0: topZ0,
+        axis: d.axis,
+        includePillars: Boolean(d.includePillars),
+        placed: insts.length > 0,
+        hiddenPillars: Array.isArray(d.hiddenPillars) ? d.hiddenPillars.slice().sort((a, b) => a - b) : [],
+        sections: d.sections,
+        instances: insts
+      };
+      if (state.removedInstanceIds.size > 0) {
+        specPayload.removedInstanceIds = Array.from(state.removedInstanceIds);
+      }
+
       const payload = {
         action: "upsert",
         label: d.label,
@@ -1455,26 +1496,15 @@
         x0: topX0,
         road_y: topY,
         z0: topZ0,
-        spec: {
-          version: 4,
-          worldName: topWorld,
-          x0: topX0,
-          roadY: topY,
-          z0: topZ0,
-          axis: d.axis,
-          includePillars: Boolean(d.includePillars),
-          placed: insts.length > 0,
-          hiddenPillars: Array.isArray(d.hiddenPillars) ? d.hiddenPillars.slice().sort((a, b) => a - b) : [],
-          sections: d.sections,
-          instances: insts
-        }
+        spec: specPayload
       };
       if (d.id) payload.id = d.id;
       const res = await apiPost(payload);
       const saved = res.sign;
       state.dirty = false;
       state.anchorEdited = false;
-      state.instancesEdited = false;
+      state.removedInstanceIds = new Set();
+      state.editedInstanceIds = new Set();
       toast(insts.length > 0
         ? `Updated #${saved.id} [${patternOf(d)}] — ${insts.length} placed cop${insts.length === 1 ? "y" : "ies"} (rev ${saved.revision})!`
         : `Saved unplaced blueprint #${saved.id} — open Sign Picker in Minecraft to place copies!`);
@@ -1502,14 +1532,16 @@
         if (latest && (latest.revision || 0) > (state.draft.revision || 0)) {
           if (!state.dirty) {
             selectSign(state.draft.id, true);
-          } else if (!state.instancesEdited || !state.anchorEdited) {
+          } else {
             const changed = syncLiveInstancesIntoDraft(state.draft, latest);
             if (changed) {
-              if ($("inpWorld")) $("inpWorld").value = state.draft.worldName;
-              if ($("inpX0")) $("inpX0").value = state.draft.x0;
-              if ($("inpY")) $("inpY").value = state.draft.roadY;
-              if ($("inpZ0")) $("inpZ0").value = state.draft.z0;
-              if ($("selAxis")) $("selAxis").value = state.draft.axis;
+              if (!state.anchorEdited) {
+                if ($("inpWorld")) $("inpWorld").value = state.draft.worldName;
+                if ($("inpX0")) $("inpX0").value = state.draft.x0;
+                if ($("inpY")) $("inpY").value = state.draft.roadY;
+                if ($("inpZ0")) $("inpZ0").value = state.draft.z0;
+                if ($("selAxis")) $("selAxis").value = state.draft.axis;
+              }
               if ($("placedInstancesList")) {
                 $("placedInstancesList").innerHTML = renderPlacedInstancesHtml(state.draft);
                 bindInstanceListEvents(state.draft);
