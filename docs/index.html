@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TrafficSign Studio — Highway Direction Sign Editor</title>
+<title>TrafficSign Studio — All-Directions Highway Sign Editor</title>
 <style>
   :root {
-    --bg: #0d111a;
-    --panel: #141a28;
+    --bg: #0c1019;
+    --panel: #131926;
     --panel2: #1b2336;
     --border: rgba(255,255,255,0.09);
     --text: #e6ebf5;
@@ -21,20 +21,20 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Inter", "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif; font-size: 13px; }
   button, input, select { font-family: inherit; font-size: 13px; color: var(--text); }
   button { cursor: pointer; background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; transition: 0.12s; }
-  button:hover { background: #26314a; border-color: rgba(255,255,255,0.2); }
+  button:hover { background: #26314a; border-color: rgba(255,255,255,0.22); }
   button.primary { background: #15803d; border-color: #22c55e; font-weight: 600; }
   button.primary:hover { background: #16a34a; }
   button.danger { background: #7f1d1d; border-color: #ef4444; }
   button.danger:hover { background: #991b1b; }
   button.active { background: #0284c7; border-color: #38bdf8; font-weight: 600; }
   button.small { padding: 4px 8px; font-size: 12px; }
-  input, select { background: #0b0f18; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; outline: none; }
+  input, select { background: #0a0e16; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; outline: none; }
   input:focus, select:focus { border-color: var(--accent); }
 
-  .app { display: grid; grid-template-columns: 270px 1fr; grid-template-rows: 54px 1fr; height: 100vh; }
+  .app { display: grid; grid-template-columns: 268px 1fr; grid-template-rows: 54px 1fr; height: 100vh; }
   header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
   header .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
-  header .badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: rgba(56,189,248,0.16); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
+  header .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(56,189,248,0.16); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
   header .actions { display: flex; align-items: center; gap: 8px; }
 
   aside { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
@@ -48,33 +48,37 @@
 
   main { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px; }
-  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
-  .preview-wrap { background: #0a0e16; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; text-align: center; }
-  .preview-hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
-  svg.gantry-svg { max-width: 100%; height: auto; display: inline-block; user-select: none; }
+  .preview-wrap { background: #080c13; border: 1px solid var(--border); border-radius: 10px; padding: 14px 10px; overflow-x: auto; text-align: center; }
+  .preview-hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  svg.gantry-svg { height: auto; display: inline-block; user-select: none; }
   svg .clickable { cursor: pointer; }
-  svg .clickable:hover { filter: brightness(1.18); }
+  svg .clickable:hover { filter: brightness(1.16); }
+
+  .section-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sec-pill { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: var(--panel2); border: 1.5px solid var(--border); cursor: pointer; }
+  .sec-pill.active { border-color: var(--accent); background: #162a45; }
+  .dir-tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 5px; }
+  .dir-SOUTH, .dir-WEST { background: #0284c7; color: #fff; }
+  .dir-NORTH, .dir-EAST { background: #d97706; color: #fff; }
 
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 4px; }
   .field label { font-size: 11px; color: var(--muted); }
 
-  .lane-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .lane-chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 110px; }
+  .lane-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .lane-chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 112px; }
   .color-dot { width: 24px; height: 24px; border-radius: 6px; border: 2px solid transparent; padding: 0; }
   .color-dot.selected { border-color: #ffffff; transform: scale(1.12); }
 
   .dest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-  .dest-row { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 28px 1fr 1fr 78px 78px auto; gap: 8px; align-items: end; }
+  .dest-row { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 28px 1fr 1fr 74px 74px auto; gap: 8px; align-items: end; }
   .dest-idx { font-weight: 700; color: var(--accent); align-self: center; text-align: center; }
 
   .toast { position: fixed; right: 18px; bottom: 18px; background: #1e293b; border: 1px solid var(--accent); color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 500; box-shadow: 0 8px 28px rgba(0,0,0,0.45); display: none; z-index: 99; }
   .toast.err { border-color: var(--danger); background: #450a0a; }
-
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; }
-  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: 420px; max-width: 92vw; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
   .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
 </style>
 </head>
@@ -83,11 +87,10 @@
   <header>
     <div class="brand">
       <span>🛣️ TrafficSign Studio</span>
-      <span class="badge">Live Supabase Sync</span>
+      <span class="badge">All Directions · No Token</span>
       <span id="statusPill" class="badge" style="color:#94a3b8;border-color:rgba(148,163,184,0.35);background:transparent;">Loading…</span>
     </div>
     <div class="actions">
-      <button id="btnToken">🔑 Admin Token</button>
       <button id="btnRefresh">↻ Refresh</button>
       <button id="btnSave" class="primary" disabled>☁ Save &amp; Sync to Minecraft</button>
     </div>
@@ -106,26 +109,11 @@
   </main>
 </div>
 
-<div id="tokenModal" class="modal-bg">
-  <div class="modal">
-    <h3 style="margin:0;">Supabase Admin Token</h3>
-    <div style="color:var(--muted);line-height:1.45;">
-      Enter your <code>ISR_ADMIN_TOKEN</code> once to save &amp; sync highway signs directly to Minecraft. Stored only in this browser's <code>localStorage</code>.
-    </div>
-    <input id="tokenInput" type="password" placeholder="Paste ISR_ADMIN_TOKEN…" />
-    <div class="row" style="justify-content:flex-end;">
-      <button id="btnTokenCancel">Cancel</button>
-      <button id="btnTokenSave" class="primary">Save Token</button>
-    </div>
-  </div>
-</div>
-
 <div id="toast" class="toast"></div>
 
 <script>
 (() => {
   const API_URL = "https://mkyqzgfpqebjmmqvdfmk.supabase.co/functions/v1/traffic-sign-api";
-  const TOKEN_KEY = "trafficsign_admin_token";
 
   const PANEL_COLORS = {
     EXPRESSWAY_GREEN: { label: "Expressway Green", hex: "#70B919", fg: "#FFFFFF" },
@@ -135,18 +123,22 @@
     WHITE:            { label: "White",            hex: "#CFD5D6", fg: "#111111" }
   };
 
+  const AXIS_META = {
+    EW: { label: "EW (West→East, faces S / N)", dx: 1, dz: 0, def: "SOUTH", alt: "NORTH" },
+    NS: { label: "NS (North→South, faces W / E)", dx: 0, dz: 1, def: "WEST", alt: "EAST" }
+  };
+  const DIR_ARROW = { SOUTH: "▼", NORTH: "▲", WEST: "◄", EAST: "►" };
+
   let state = {
     signs: [],
     selectedId: null,
-    draft: null,        // { id, label, worldName, mx, roadY, mz, dualCarriageway, primary, opposite }
-    activeSide: "primary",
+    draft: null,        // { id, label, worldName, x0, roadY, z0, axis, sections: [...], revision }
+    selectedSecIdx: 0,
     selectedBoardIdx: 0,
-    previewBoth: false,
     dirty: false
   };
 
   const $ = id => document.getElementById(id);
-  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
 
   function toast(msg, isErr = false) {
     const t = $("toast");
@@ -157,7 +149,23 @@
     t._timer = setTimeout(() => { t.style.display = "none"; }, 3200);
   }
 
-  function makeCw(facing = "SOUTH", widths = [3, 3], ranges = [[0,0],[1,1]], lm = 3, rm = 3) {
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function flipForAxis(axis, facing) {
+    const m = AXIS_META[axis] || AXIS_META.EW;
+    return facing === m.def ? m.alt : m.def;
+  }
+
+  function normForAxis(axis, facing) {
+    const m = AXIS_META[axis] || AXIS_META.EW;
+    return (facing === m.def || facing === m.alt) ? facing : m.def;
+  }
+
+  function makeSection(facing = "SOUTH", widths = [3, 3], ranges = null, lm = 3, rm = 3) {
+    const lanes = widths.map(w => ({ width: w, hasArrow: true }));
+    const panelRanges = ranges || widths.map((_, i) => [i, i]);
     return {
       facing,
       signType: "TYPE_1_STANDARD",
@@ -169,8 +177,8 @@
       boardHeight: 2,
       barrierTopOffset: 2,
       enabled: true,
-      lanes: widths.map(w => ({ width: w, hasArrow: true })),
-      panels: ranges.map(([s, e]) => ({
+      lanes,
+      panels: panelRanges.map(([s, e]) => ({
         startLane: s,
         endLane: e,
         color: "EXPRESSWAY_GREEN",
@@ -181,36 +189,20 @@
     };
   }
 
-  function computeLayout(cw) {
-    const lanes = cw.lanes || [];
-    const sumLanes = lanes.reduce((a, l) => a + l.width, 0);
-    const dividers = Math.max(0, lanes.length - 1);
-    const innerWidth = cw.leftMargin + sumLanes + dividers + cw.rightMargin;
-    const uRight = 0;
-    const uLeft = -(innerWidth + 1);
-    let cur = uLeft + 1 + cw.leftMargin;
-    const laneCoords = lanes.map(l => {
-      const s = cur, e = cur + l.width - 1;
-      cur = e + 2;
-      return { startU: s, endU: e, width: l.width, centerU: Math.floor((s + e) / 2), hasArrow: l.hasArrow !== false };
-    });
-    return { uLeft, uRight, innerWidth, totalWidth: innerWidth + 2, laneCoords };
-  }
-
-  function normalizePanels(cw) {
-    const n = cw.lanes.length;
-    if (n === 0) { cw.panels = []; return; }
-    if (!cw.panels || cw.panels.length === 0) {
-      cw.panels = cw.lanes.map((_, i) => ({
+  function normalizePanels(sec) {
+    const n = sec.lanes.length;
+    if (n === 0) { sec.panels = []; return; }
+    if (!Array.isArray(sec.panels) || sec.panels.length === 0) {
+      sec.panels = sec.lanes.map((_, i) => ({
         startLane: i, endLane: i, color: "EXPRESSWAY_GREEN", layoutMode: "COLUMNS",
         showArrows: true, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
       }));
       return;
     }
-    cw.panels.sort((a, b) => a.startLane - b.startLane);
+    sec.panels.sort((a, b) => a.startLane - b.startLane);
     const fixed = [];
     let next = 0;
-    for (const p of cw.panels) {
+    for (const p of sec.panels) {
       if (next >= n) break;
       const s = next;
       const e = Math.max(s, Math.min(n - 1, p.endLane));
@@ -226,24 +218,71 @@
         showArrows: true, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
       });
     }
-    cw.panels = fixed;
+    sec.panels = fixed;
   }
 
-  function activeCw() {
-    if (!state.draft) return null;
-    if (state.activeSide === "opposite" && state.draft.dualCarriageway && state.draft.opposite) {
-      return state.draft.opposite;
+  function computeGantryLayout(draft) {
+    let cursorU = 0;
+    const secLayouts = draft.sections.map((sec, sIdx) => {
+      sec.facing = normForAxis(draft.axis, sec.facing);
+      normalizePanels(sec);
+      const sumLanes = sec.lanes.reduce((a, l) => a + l.width, 0);
+      const divs = Math.max(0, sec.lanes.length - 1);
+      const innerWidth = sec.leftMargin + sumLanes + divs + sec.rightMargin;
+      const uLeft = cursorU;
+      const uRight = cursorU + innerWidth + 1;
+      let cur = uLeft + 1 + sec.leftMargin;
+      const laneCoords = sec.lanes.map(l => {
+        const s = cur, e = cur + l.width - 1;
+        cur = e + 2;
+        return { startU: s, endU: e, width: l.width, centerU: Math.floor((s + e) / 2), hasArrow: l.hasArrow !== false };
+      });
+      cursorU = uRight; // next section shares this pillar
+      return { sIdx, uLeft, uRight, innerWidth, totalWidth: innerWidth + 2, laneCoords };
+    });
+    const totalGantryWidth = secLayouts.length ? secLayouts[secLayouts.length - 1].uRight + 1 : 0;
+    return { secLayouts, totalGantryWidth };
+  }
+
+  function migrateSpec(row) {
+    const sp = JSON.parse(JSON.stringify(row.spec || {}));
+    if (Array.isArray(sp.sections) && sp.sections.length > 0) {
+      const axis = sp.axis === "NS" ? "NS" : "EW";
+      sp.sections.forEach(s => { s.facing = normForAxis(axis, s.facing); normalizePanels(s); });
+      return {
+        id: row.id,
+        label: row.label || "",
+        worldName: row.world_name || sp.worldName || "world",
+        x0: sp.x0 ?? row.mx ?? 0,
+        roadY: sp.roadY ?? row.road_y ?? 64,
+        z0: sp.z0 ?? row.mz ?? 0,
+        axis,
+        sections: sp.sections,
+        revision: row.revision || 0
+      };
     }
-    state.activeSide = "primary";
-    return state.draft.primary;
+    // Migrate legacy v2 { primary, opposite }
+    const primary = sp.primary || makeSection("SOUTH");
+    const axis = (primary.facing === "WEST" || primary.facing === "EAST") ? "NS" : "EW";
+    const sections = [primary];
+    if (sp.dualCarriageway && sp.opposite) sections.push(sp.opposite);
+    sections.forEach(s => { s.facing = normForAxis(axis, s.facing); normalizePanels(s); });
+    const pLay = computeGantryLayout({ axis, sections: [primary] });
+    const pSpan = pLay.totalGantryWidth - 1;
+    const x0 = (row.mx ?? sp.mx ?? 0) - pSpan * AXIS_META[axis].dx;
+    const z0 = (row.mz ?? sp.mz ?? 0) - pSpan * AXIS_META[axis].dz;
+    return {
+      id: row.id,
+      label: row.label || "",
+      worldName: row.world_name || sp.worldName || "world",
+      x0, roadY: row.road_y ?? sp.roadY ?? 64, z0,
+      axis, sections,
+      revision: row.revision || 0
+    };
   }
 
-  function oppFacing(f) {
-    return { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" }[f] || "NORTH";
-  }
-
-  function rightVec(f) {
-    return { SOUTH: [1,0], NORTH: [-1,0], WEST: [0,1], EAST: [0,-1] }[f] || [1,0];
+  function patternOf(draft) {
+    return (draft.sections || []).map(s => (s.facing || "S")[0]).join("|");
   }
 
   function markDirty() {
@@ -252,28 +291,21 @@
     $("btnSave").textContent = "☁ Save & Sync*";
   }
 
-  async function apiPost(payload, needsAuth = false) {
-    const headers = { "Content-Type": "application/json" };
-    if (needsAuth) {
-      const tok = getToken();
-      if (!tok) {
-        openTokenModal();
-        throw new Error("Please enter your ISR_ADMIN_TOKEN first.");
-      }
-      headers["x-isr-admin-token"] = tok;
-    }
-    const r = await fetch(API_URL, { method: "POST", headers, body: JSON.stringify(payload) });
+  async function apiPost(payload) {
+    const r = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok || data.ok === false) {
-      throw new Error(data.error || `HTTP ${r.status}`);
-    }
+    if (!r.ok || data.ok === false) throw new Error(data.error || `HTTP ${r.status}`);
     return data;
   }
 
   async function loadSigns() {
     $("statusPill").textContent = "Syncing…";
     try {
-      const data = await apiPost({ action: "list" }, false);
+      const data = await apiPost({ action: "list" });
       state.signs = data.signs || [];
       $("statusPill").textContent = `${state.signs.length} gantries online`;
       $("statusPill").style.color = "#4ade80";
@@ -283,39 +315,23 @@
       const qp = new URLSearchParams(location.search).get("id");
       if (!state.selectedId && qp && state.signs.some(s => s.id === qp)) {
         selectSign(qp);
-      } else if (state.selectedId && !state.dirty) {
-        const refreshed = state.signs.find(s => s.id === state.selectedId);
-        if (refreshed) selectSign(refreshed.id, true);
+      } else if (state.selectedId && state.selectedId !== "__new__" && !state.dirty) {
+        if (state.signs.some(s => s.id === state.selectedId)) selectSign(state.selectedId, true);
       }
     } catch (e) {
-      $("statusPill").textContent = "Offline / Error";
+      $("statusPill").textContent = "Offline";
       $("statusPill").style.color = "#f87171";
       toast("Failed to load signs: " + e.message, true);
     }
   }
 
-  function selectSign(id, keepSide = false) {
+  function selectSign(id, keepSel = false) {
     const row = state.signs.find(s => s.id === id);
     if (!row) return;
-    const sp = JSON.parse(JSON.stringify(row.spec || {}));
-    const primary = sp.primary || makeCw("SOUTH");
-    normalizePanels(primary);
-    if (sp.opposite) normalizePanels(sp.opposite);
     state.selectedId = row.id;
-    state.draft = {
-      id: row.id,
-      label: row.label || "",
-      worldName: row.world_name || sp.worldName || "world",
-      mx: row.mx ?? sp.mx ?? 0,
-      roadY: row.road_y ?? sp.roadY ?? 64,
-      mz: row.mz ?? sp.mz ?? 0,
-      dualCarriageway: Boolean(sp.dualCarriageway && sp.opposite),
-      primary,
-      opposite: sp.opposite || null,
-      revision: row.revision || 0
-    };
-    if (!keepSide) {
-      state.activeSide = "primary";
+    state.draft = migrateSpec(row);
+    if (!keepSel) {
+      state.selectedSecIdx = 0;
       state.selectedBoardIdx = 0;
     }
     state.dirty = false;
@@ -328,16 +344,12 @@
   function createNewGantry() {
     state.selectedId = "__new__";
     state.draft = {
-      id: null,
-      label: "New Highway Sign",
-      worldName: "world",
-      mx: 0, roadY: 70, mz: 0,
-      dualCarriageway: false,
-      primary: makeCw("SOUTH", [3, 3], [[0, 1]]),
-      opposite: null,
+      id: null, label: "", worldName: "world", x0: 0, roadY: 70, z0: 0,
+      axis: "EW",
+      sections: [makeSection("SOUTH", [3, 3], [[0, 1]])],
       revision: 0
     };
-    state.activeSide = "primary";
+    state.selectedSecIdx = 0;
     state.selectedBoardIdx = 0;
     markDirty();
     renderSidebar();
@@ -353,173 +365,191 @@
       return `${s.id} ${s.label} ${s.mx} ${s.mz} ${s.world_name}`.toLowerCase().includes(q);
     });
     if (filtered.length === 0) {
-      list.innerHTML = `<div style="color:var(--muted);padding:12px;text-align:center;">No gantries found.<br/>Place one in Minecraft with <code>/tsign wand</code> or click <b>+ New Gantry</b>.</div>`;
+      list.innerHTML = `<div style="color:var(--muted);padding:12px;text-align:center;">No gantries yet.<br/>Use <code>/tsign wand</code> in-game or click <b>+ New Gantry</b>.</div>`;
       return;
     }
     for (const s of filtered) {
-      const sp = s.spec || {};
-      const lanes = sp.primary?.lanes?.map(l => l.width).join("+") || "?";
+      const m = migrateSpec(s);
       const el = document.createElement("div");
       el.className = "gantry-item" + (state.selectedId === s.id ? " selected" : "");
       el.innerHTML = `
         <div class="top"><span>#${s.id} ${esc(s.label || "")}</span><span style="color:var(--accent);font-size:11px;">r${s.revision}</span></div>
-        <div class="meta">${esc(s.world_name)} (${s.mx}, Y=${s.road_y}, ${s.mz}) · [${lanes}]${sp.dualCarriageway ? " · Dual" : ""}</div>
+        <div class="meta">${esc(m.worldName)} (${m.x0}, Y=${m.roadY}, ${m.z0}) · ${m.axis} [${patternOf(m)}]</div>
       `;
       el.onclick = () => selectSign(s.id);
       list.appendChild(el);
     }
   }
 
-  function esc(str) {
-    return String(str ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-  }
-
-  function buildSvgForSide(cw, sideName, interactive) {
-    const lay = computeLayout(cw);
-    const scale = 34; // px per MC block
-    const padX = 28;
-    const padTop = 26;
-    const boardH = cw.boardHeight || 2;
-    const clearH = cw.clearHeight || 6;
-    const totalW = lay.totalWidth * scale;
-    const capH = 0.5 * scale;
-    const boardPxH = boardH * scale;
-    const pillarShowH = 2.4 * scale;
-    const roadH = 0.9 * scale;
-    const svgW = totalW + padX * 2;
-    const svgH = padTop + capH + boardPxH + pillarShowH + roadH + 28;
-
-    const uToX = u => padX + (u - lay.uLeft) * scale;
-    const yCap = padTop;
-    const yBoard = yCap + capH;
-    const yArrow = yBoard + boardPxH;
-    const yRoad = yArrow + pillarShowH;
+  /** Renders ALL sections & directions of the gantry together in ONE continuous SVG! */
+  function buildContinuousSvg(draft) {
+    const { secLayouts, totalGantryWidth } = computeGantryLayout(draft);
+    const maxBoardH = Math.max(2, ...draft.sections.map(s => s.boardHeight || 2));
+    // Auto-scale so huge 4-section gantries fit nicely while keeping text readable
+    const scale = Math.max(18, Math.min(34, Math.floor(1100 / Math.max(12, totalGantryWidth))));
+    const padX = 24;
+    const padTop = 44;
+    const capH = 0.45 * scale;
+    const boardAreaH = maxBoardH * scale;
+    const arrowAreaH = 2.0 * scale;
+    const roadH = 0.85 * scale;
+    const svgW = totalGantryWidth * scale + padX * 2;
+    const svgH = padTop + capH + boardAreaH + arrowAreaH + roadH + 22;
+    const uToX = u => padX + u * scale;
+    const yRoad = padTop + capH + boardAreaH + arrowAreaH;
 
     let parts = [];
     parts.push(`<svg class="gantry-svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">`);
-    parts.push(`<text x="${svgW/2}" y="16" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle">${esc(sideName)} · Facing ${cw.facing} · Span ${lay.totalWidth}m · Board ${boardH}m tall</text>`);
 
-    // Road deck background
-    parts.push(`<rect x="${uToX(lay.uLeft)}" y="${yRoad}" width="${totalW}" height="${roadH}" fill="#334155" rx="2"/>`);
-    // Lane asphalt markings
-    lay.laneCoords.forEach((lc, i) => {
-      parts.push(`<rect x="${uToX(lc.startU)}" y="${yRoad}" width="${lc.width * scale}" height="${roadH}" fill="#475569"/>`);
-      parts.push(`<text x="${uToX(lc.startU) + lc.width*scale/2}" y="${yRoad + roadH/2 + 4}" fill="#e2e8f0" font-size="11" text-anchor="middle">L${i+1} (${lc.width}m)</text>`);
-    });
-    // Left & right pillars
-    for (const pu of [lay.uLeft, lay.uRight]) {
-      parts.push(`<rect x="${uToX(pu) + scale*0.25}" y="${yBoard}" width="${scale*0.5}" height="${boardPxH + pillarShowH + roadH}" fill="#94a3b8"/>`);
-    }
-    // Horizontal truss background
-    parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoard + 6}" width="${(lay.innerWidth+1)*scale}" height="${boardPxH - 12}" fill="#64748b"/>`);
+    // Continuous road bed
+    parts.push(`<rect x="${uToX(0)}" y="${yRoad}" width="${totalGantryWidth * scale}" height="${roadH}" fill="#334155" rx="2"/>`);
 
-    // Top cap smooth_stone_slab
-    parts.push(`<rect x="${uToX(lay.uLeft)}" y="${yCap}" width="${totalW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+    // Draw each section end-to-end
+    draft.sections.forEach((sec, sIdx) => {
+      const lay = secLayouts[sIdx];
+      const isActiveSec = sIdx === state.selectedSecIdx;
+      const bH = sec.boardHeight || 2;
+      const bPxH = bH * scale;
+      const yBoardTop = padTop + capH + (maxBoardH - bH) * scale;
+      const yCap = yBoardTop - capH;
+      const yArrow = yBoardTop + bPxH;
+      const secX = uToX(lay.uLeft);
+      const secW = lay.totalWidth * scale;
 
-    // Type 2 region tiles
-    const drawRegionTile = uTile => {
-      if (uTile === null) return;
-      parts.push(`<rect x="${uToX(uTile)}" y="${yBoard}" width="${scale}" height="${boardPxH}" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>`);
-      const chars = Array.from((cw.regionText || "").trim());
-      if (chars.length > 0) {
-        const step = boardPxH / chars.length;
-        const fs = Math.min(18, Math.max(9, step * 0.78));
-        chars.forEach((ch, ci) => {
-          parts.push(`<text x="${uToX(uTile) + scale/2}" y="${yBoard + step*(ci+0.5) + fs*0.35}" fill="#ffffff" font-size="${fs}" font-weight="700" text-anchor="middle">${esc(ch)}</text>`);
-        });
+      // Active section subtle highlight frame
+      if (isActiveSec) {
+        parts.push(`<rect x="${secX}" y="4" width="${secW}" height="${svgH - 8}" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.55)" stroke-dasharray="5 3" stroke-width="1.5" rx="6"/>`);
       }
-    };
-    if (cw.signType === "TYPE_2_REGION_TILE" && cw.panels.length > 0) {
-      const firstS = lay.laneCoords[cw.panels[0].startLane].startU;
-      const lastE = lay.laneCoords[cw.panels[cw.panels.length-1].endLane].endU;
-      if (cw.regionSide === "BOTH" || cw.regionSide === "LEFT") {
-        if (firstS - 2 > lay.uLeft) drawRegionTile(firstS - 2);
-        else if (lay.uLeft + 1 < firstS) drawRegionTile(lay.uLeft + 1);
-      }
-      if (cw.regionSide === "BOTH" || cw.regionSide === "RIGHT") {
-        if (lastE + 2 < lay.uRight) drawRegionTile(lastE + 2);
-        else if (lay.uRight - 1 > lastE) drawRegionTile(lay.uRight - 1);
-      }
-    }
 
-    // Boards
-    cw.panels.forEach((p, pIdx) => {
-      const ps = lay.laneCoords[p.startLane].startU;
-      const pe = lay.laneCoords[p.endLane].endU;
-      const wBlocks = pe - ps + 1;
-      const x = uToX(ps);
-      const w = wBlocks * scale;
-      const col = PANEL_COLORS[p.color] || PANEL_COLORS.EXPRESSWAY_GREEN;
-      const isSel = interactive && pIdx === state.selectedBoardIdx;
-
-      // Bottom slab
-      parts.push(`<rect x="${x}" y="${yArrow}" width="${w}" height="${scale*0.35}" fill="#cbd5e1" stroke="#334155" stroke-width="0.8"/>`);
-
-      // Concrete panel
-      parts.push(`<g class="${interactive ? "clickable" : ""}" data-board="${pIdx}">`);
-      parts.push(`<rect x="${x}" y="${yBoard}" width="${w}" height="${boardPxH}" fill="${col.hex}" stroke="${isSel ? "#ffffff" : "#0f172a"}" stroke-width="${isSel ? 3 : 1.5}" rx="2"/>`);
-
-      // Destinations preview
-      const dests = (p.destinations || []).filter(d => (d.zh || "").trim() || (d.en || "").trim());
-      if (dests.length === 0) {
-        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH/2 + 4}" fill="${col.fg}" opacity="0.6" font-size="11" text-anchor="middle">Board #${pIdx+1} (${wBlocks}m) — click</text>`);
-      } else if (dests.length === 1 || p.layoutMode === "JOINED") {
-        const zh = dests.map(d => d.zh.trim()).filter(Boolean).join("、");
-        const en = dests.map(d => d.en.trim()).filter(Boolean).join(", ");
-        const zhFs = Math.min(20, Math.max(10, (w - 10) / Math.max(1, zh.length * 0.95)));
-        const enFs = Math.min(12, Math.max(8, (w - 10) / Math.max(1, en.length * 0.56)));
-        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(zh)}</text>`);
-        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(en)}</text>`);
-      } else if (p.layoutMode === "COLUMNS") {
-        const slotW = w / dests.length;
-        dests.forEach((d, di) => {
-          const cx = x + slotW * (di + 0.5);
-          if (di > 0) parts.push(`<line x1="${x + slotW*di}" y1="${yBoard+6}" x2="${x + slotW*di}" y2="${yBoard+boardPxH-6}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
-          const zhFs = Math.min(18, Math.max(9, (slotW - 8) / Math.max(1, (d.zh || "").length * 0.95)));
-          const enFs = Math.min(11, Math.max(7, (slotW - 8) / Math.max(1, (d.en || "").length * 0.56)));
-          parts.push(`<text x="${cx}" y="${yBoard + boardPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
-          parts.push(`<text x="${cx}" y="${yBoard + boardPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
-        });
-      } else {
-        // STACK_VERTICAL
-        const bandH = boardPxH / dests.length;
-        dests.forEach((d, di) => {
-          const by = yBoard + bandH * di;
-          if (di > 0) parts.push(`<line x1="${x+6}" y1="${by}" x2="${x+w-6}" y2="${by}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
-          const zhFs = Math.min(bandH*0.48, Math.max(8, (w - 10) / Math.max(1, (d.zh || "").length * 0.95)));
-          const enFs = Math.min(bandH*0.30, Math.max(6.5, (w - 10) / Math.max(1, (d.en || "").length * 0.56)));
-          parts.push(`<text x="${x + w/2}" y="${by + bandH*0.50}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
-          parts.push(`<text x="${x + w/2}" y="${by + bandH*0.85}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
-        });
-      }
+      // Clickable Direction Badge above section (flips S<->N or W<->E!)
+      const badgeColor = (sec.facing === "SOUTH" || sec.facing === "WEST") ? "#0284c7" : "#d97706";
+      const badgeW = Math.min(secW - 8, 128);
+      const badgeX = secX + (secW - badgeW) / 2;
+      parts.push(`<g class="clickable" data-flipsec="${sIdx}">`);
+      parts.push(`<title>Click to flip Section #${sIdx+1} direction (${sec.facing} ↔ ${flipForAxis(draft.axis, sec.facing)})</title>`);
+      parts.push(`<rect x="${badgeX}" y="10" width="${badgeW}" height="24" rx="6" fill="${badgeColor}" stroke="${isActiveSec?"#ffffff":"none"}" stroke-width="1.5"/>`);
+      parts.push(`<text x="${secX + secW/2}" y="26" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">#${sIdx+1} ${DIR_ARROW[sec.facing]} ${sec.facing} (${sec.lanes.map(l=>l.width).join("+")})</text>`);
       parts.push(`</g>`);
 
-      // Down arrow heads under board
-      if (p.showArrows) {
-        for (let li = p.startLane; li <= p.endLane; li++) {
-          const lc = lay.laneCoords[li];
-          if (!lc || !lc.hasArrow) continue;
-          const ax = uToX(lc.centerU) + scale/2;
-          parts.push(`<polygon points="${ax-8},${yArrow+15} ${ax+8},${yArrow+15} ${ax},${yArrow+29}" fill="#111827" stroke="#f8fafc" stroke-width="1.2"/>`);
+      // Lanes on road deck
+      lay.laneCoords.forEach((lc, li) => {
+        parts.push(`<rect x="${uToX(lc.startU)}" y="${yRoad}" width="${lc.width * scale}" height="${roadH}" fill="#475569"/>`);
+        if (scale >= 22) {
+          parts.push(`<text x="${uToX(lc.startU) + lc.width*scale/2}" y="${yRoad + roadH/2 + 4}" fill="#e2e8f0" font-size="${Math.min(11, scale*0.36)}" text-anchor="middle">L${li+1}(${lc.width})</text>`);
+        }
+      });
+
+      // Horizontal truss
+      parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoardTop + 4}" width="${(lay.innerWidth+1)*scale}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
+
+      // Top cap
+      parts.push(`<rect x="${secX}" y="${yCap}" width="${secW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+
+      // Type 2 Region Tiles
+      const drawTile = uTile => {
+        parts.push(`<rect x="${uToX(uTile)}" y="${yBoardTop}" width="${scale}" height="${bPxH}" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>`);
+        const chars = Array.from((sec.regionText || "").trim());
+        if (chars.length > 0) {
+          const step = bPxH / chars.length;
+          const fs = Math.min(16, Math.max(8, step * 0.78));
+          chars.forEach((ch, ci) => {
+            parts.push(`<text x="${uToX(uTile) + scale/2}" y="${yBoardTop + step*(ci+0.5) + fs*0.35}" fill="#ffffff" font-size="${fs}" font-weight="700" text-anchor="middle">${esc(ch)}</text>`);
+          });
+        }
+      };
+      if (sec.signType === "TYPE_2_REGION_TILE" && sec.panels.length > 0) {
+        const firstS = lay.laneCoords[sec.panels[0].startLane].startU;
+        const lastE = lay.laneCoords[sec.panels[sec.panels.length-1].endLane].endU;
+        if (sec.regionSide === "BOTH" || sec.regionSide === "LEFT") {
+          if (firstS - 2 > lay.uLeft) drawTile(firstS - 2);
+          else if (lay.uLeft + 1 < firstS) drawTile(lay.uLeft + 1);
+        }
+        if (sec.regionSide === "BOTH" || sec.regionSide === "RIGHT") {
+          if (lastE + 2 < lay.uRight) drawTile(lastE + 2);
+          else if (lay.uRight - 1 > lastE) drawTile(lay.uRight - 1);
         }
       }
-    });
 
-    // Clickable wall divider toggles BETWEEN adjacent lanes
-    if (interactive) {
+      // Boards
+      sec.panels.forEach((p, pIdx) => {
+        const ps = lay.laneCoords[p.startLane].startU;
+        const pe = lay.laneCoords[p.endLane].endU;
+        const wBlocks = pe - ps + 1;
+        const bx = uToX(ps);
+        const bw = wBlocks * scale;
+        const col = PANEL_COLORS[p.color] || PANEL_COLORS.EXPRESSWAY_GREEN;
+        const isSelBoard = isActiveSec && pIdx === state.selectedBoardIdx;
+
+        parts.push(`<rect x="${bx}" y="${yArrow}" width="${bw}" height="${scale*0.3}" fill="#cbd5e1" stroke="#334155" stroke-width="0.7"/>`);
+        parts.push(`<g class="clickable" data-sec="${sIdx}" data-board="${pIdx}">`);
+        parts.push(`<rect x="${bx}" y="${yBoardTop}" width="${bw}" height="${bPxH}" fill="${col.hex}" stroke="${isSelBoard?"#ffffff":"#0f172a"}" stroke-width="${isSelBoard?3:1.2}" rx="2"/>`);
+
+        const dests = (p.destinations || []).filter(d => (d.zh || "").trim() || (d.en || "").trim());
+        if (dests.length === 0) {
+          parts.push(`<text x="${bx+bw/2}" y="${yBoardTop+bPxH/2+4}" fill="${col.fg}" opacity="0.65" font-size="${Math.min(11, scale*0.34)}" text-anchor="middle">${wBlocks}m</text>`);
+        } else if (dests.length === 1 || p.layoutMode === "JOINED") {
+          const zh = dests.map(d => (d.zh||"").trim()).filter(Boolean).join("、");
+          const en = dests.map(d => (d.en||"").trim()).filter(Boolean).join(", ");
+          const zhFs = Math.min(scale*0.62, Math.max(8, (bw - 8) / Math.max(1, zh.length * 0.95)));
+          const enFs = Math.min(scale*0.36, Math.max(6.5, (bw - 8) / Math.max(1, en.length * 0.56)));
+          parts.push(`<text x="${bx+bw/2}" y="${yBoardTop+bPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(zh)}</text>`);
+          parts.push(`<text x="${bx+bw/2}" y="${yBoardTop+bPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(en)}</text>`);
+        } else if (p.layoutMode === "COLUMNS") {
+          const slotW = bw / dests.length;
+          dests.forEach((d, di) => {
+            const cx = bx + slotW * (di + 0.5);
+            if (di > 0) parts.push(`<line x1="${bx+slotW*di}" y1="${yBoardTop+4}" x2="${bx+slotW*di}" y2="${yBoardTop+bPxH-4}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+            const zhFs = Math.min(scale*0.56, Math.max(7.5, (slotW - 6) / Math.max(1, (d.zh||"").length * 0.95)));
+            const enFs = Math.min(scale*0.32, Math.max(6, (slotW - 6) / Math.max(1, (d.en||"").length * 0.56)));
+            parts.push(`<text x="${cx}" y="${yBoardTop+bPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
+            parts.push(`<text x="${cx}" y="${yBoardTop+bPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+          });
+        } else {
+          const bandH = bPxH / dests.length;
+          dests.forEach((d, di) => {
+            const by = yBoardTop + bandH * di;
+            if (di > 0) parts.push(`<line x1="${bx+4}" y1="${by}" x2="${bx+bw-4}" y2="${by}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+            const zhFs = Math.min(bandH*0.48, Math.max(7, (bw - 8) / Math.max(1, (d.zh||"").length * 0.95)));
+            const enFs = Math.min(bandH*0.30, Math.max(5.5, (bw - 8) / Math.max(1, (d.en||"").length * 0.56)));
+            parts.push(`<text x="${bx+bw/2}" y="${by+bandH*0.50}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
+            parts.push(`<text x="${bx+bw/2}" y="${by+bandH*0.86}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+          });
+        }
+        parts.push(`</g>`);
+
+        if (p.showArrows) {
+          for (let li = p.startLane; li <= p.endLane; li++) {
+            const lc = lay.laneCoords[li];
+            if (!lc || !lc.hasArrow) continue;
+            const ax = uToX(lc.centerU) + scale/2;
+            parts.push(`<polygon points="${ax-6},${yArrow+11} ${ax+6},${yArrow+11} ${ax},${yArrow+22}" fill="#0f172a" stroke="#f8fafc" stroke-width="1"/>`);
+          }
+        }
+      });
+
+      // Clickable 1-block wall dividers between adjacent lanes
       for (let i = 0; i < lay.laneCoords.length - 1; i++) {
         const divU = lay.laneCoords[i].endU + 1;
         const dx = uToX(divU);
-        const merged = cw.panels.some(p => i >= p.startLane && i < p.endLane);
-        parts.push(`<g class="clickable" data-div="${i}" opacity="${merged ? 0.35 : 0.95}">`);
+        const merged = sec.panels.some(p => i >= p.startLane && i < p.endLane);
+        parts.push(`<g class="clickable" data-secdiv="${sIdx}:${i}" opacity="${merged ? 0.35 : 0.92}">`);
         parts.push(`<title>${merged ? "Click to SPLIT (restore 1m wall)" : "Click to MERGE (remove 1m wall)"}</title>`);
-        parts.push(`<rect x="${dx}" y="${yBoard - 2}" width="${scale}" height="${boardPxH + 4}" fill="${merged ? "#22c55e" : "transparent"}"/>`);
-        parts.push(`<rect x="${dx + scale*0.32}" y="${yBoard + 4}" width="${scale*0.36}" height="${boardPxH - 8}" rx="3" fill="${merged ? "#4ade80" : "#e2e8f0"}" stroke="#0f172a" stroke-width="1"/>`);
+        parts.push(`<rect x="${dx}" y="${yBoardTop}" width="${scale}" height="${bPxH}" fill="${merged ? "#22c55e" : "transparent"}"/>`);
+        parts.push(`<rect x="${dx + scale*0.32}" y="${yBoardTop + 3}" width="${scale*0.36}" height="${bPxH - 6}" rx="2" fill="${merged ? "#4ade80" : "#e2e8f0"}" stroke="#0f172a" stroke-width="0.9"/>`);
         parts.push(`</g>`);
       }
-    }
 
-    parts.push(`<text x="${uToX(lay.uRight)}" y="${svgH - 6}" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">Median</text>`);
+      // Pillars (left pillar drawn for all; right pillar drawn for last section — shared interior pillars drawn crisply!)
+      parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+      if (sIdx === draft.sections.length - 1) {
+        parts.push(`<rect x="${uToX(lay.uRight)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+      }
+      parts.push(`<text x="${uToX(lay.uLeft)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+1}</text>`);
+      if (sIdx === draft.sections.length - 1) {
+        parts.push(`<text x="${uToX(lay.uRight)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+2}</text>`);
+      }
+    });
+
     parts.push(`</svg>`);
     return parts.join("");
   }
@@ -531,99 +561,116 @@
       return;
     }
     const d = state.draft;
-    const cw = activeCw();
-    normalizePanels(cw);
-    if (state.selectedBoardIdx >= cw.panels.length) state.selectedBoardIdx = 0;
-    const board = cw.panels[state.selectedBoardIdx];
-    const lay = computeLayout(cw);
-    const boardW = lay.laneCoords[board.endLane].endU - lay.laneCoords[board.startLane].startU + 1;
+    if (state.selectedSecIdx >= d.sections.length) state.selectedSecIdx = 0;
+    const sec = d.sections[state.selectedSecIdx];
+    normalizePanels(sec);
+    if (state.selectedBoardIdx >= sec.panels.length) state.selectedBoardIdx = 0;
+    const board = sec.panels[state.selectedBoardIdx];
+    const { secLayouts, totalGantryWidth } = computeGantryLayout(d);
+    const sLay = secLayouts[state.selectedSecIdx];
+    const boardW = sLay.laneCoords[board.endLane].endU - sLay.laneCoords[board.startLane].startU + 1;
+    const am = AXIS_META[d.axis];
 
     main.innerHTML = `
       <div class="card">
         <div class="card-title">
-          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW — unsaved)"} · Live Preview</span>
+          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks</span>
           <div class="row" style="gap:6px;">
-            <button id="btnToggleBoth" class="small ${state.previewBoth ? "active" : ""}">${state.previewBoth ? "Showing Both Sides" : "Preview Active Side"}</button>
             ${d.id ? `<button id="btnDelete" class="small danger">🗑 Delete &amp; Restore</button>` : ""}
           </div>
         </div>
-        <div class="preview-wrap" id="previewWrap">
-          ${state.previewBoth && d.dualCarriageway && d.opposite
-            ? buildSvgForSide(d.primary, "Side A", state.activeSide === "primary") + buildSvgForSide(d.opposite, "Side B", state.activeSide === "opposite")
-            : buildSvgForSide(cw, state.activeSide === "primary" ? "Side A" : "Side B", true)}
+        <div class="preview-wrap">${buildContinuousSvg(d)}</div>
+        <div class="preview-hint">
+          <b>ALL directions shown together!</b> Click any <b>colored direction badge</b> (<code>▼ SOUTH</code> / <code>▲ NORTH</code>) to flip that section's direction.
+          Click any <b>board</b> to edit its text &amp; destinations. Click the <b>vertical bar between lanes</b> to merge (removes 1m wall) or split.
         </div>
-        <div class="preview-hint">Click any <b>colored board</b> to edit its destinations &amp; text. Click the <b>vertical bar between lanes</b> to MERGE (removes the 1-block wall) or SPLIT.</div>
       </div>
 
       <div class="card">
         <div class="card-title">
-          <span>Location, Direction Split &amp; Sides</span>
-          <div class="row" style="gap:6px;">
-            <button id="btnSideA" class="small ${state.activeSide === "primary" ? "active" : ""}">Side A (${d.primary.facing})</button>
-            <button id="btnSideB" class="small ${state.activeSide === "opposite" ? "active" : ""}">${d.dualCarriageway && d.opposite ? `Side B (${d.opposite.facing})` : "+ Enable Side B"}</button>
-            ${d.dualCarriageway && d.opposite ? `<button id="btnCopyAB" class="small">Copy A → B</button><button id="btnDisableB" class="small danger">Disable B</button>` : ""}
+          <span>Sections &amp; Directions (Arbitrary Order — S, S|N, S|N|S, N|S|N|S…)</span>
+          <div class="row" style="gap:5px;">
+            <span style="font-size:11px;color:var(--muted);">Quick patterns:</span>
+            <button class="small" data-pat="0">1 Sec</button>
+            <button class="small" data-pat="01">S|N</button>
+            <button class="small" data-pat="010">S|N|S</button>
+            <button class="small" data-pat="1010">N|S|N|S</button>
           </div>
         </div>
+        <div class="section-strip" style="margin-bottom:12px;">
+          ${d.sections.map((s, si) => `
+            <div class="sec-pill ${si===state.selectedSecIdx?"active":""}" data-sels="${si}">
+              <span style="font-weight:700;">#${si+1}</span>
+              <span class="dir-tag dir-${s.facing}" data-flips="${si}" title="Click to flip">${DIR_ARROW[s.facing]} ${s.facing}</span>
+              <span style="color:var(--muted);font-size:11px;">[${s.lanes.map(l=>l.width).join("+")}]</span>
+              ${si > 0 ? `<button class="small" data-smv="${si}:-1" title="Move left">←</button>` : ""}
+              ${si < d.sections.length-1 ? `<button class="small" data-smv="${si}:1" title="Move right">→</button>` : ""}
+              ${d.sections.length > 1 ? `<button class="small danger" data-sdel="${si}" title="Remove section">×</button>` : ""}
+            </div>
+          `).join("")}
+          <button id="btnAddSec" class="small primary">+ Add Section</button>
+        </div>
+
         <div class="row">
-          <div class="field" style="flex:1;min-width:160px;"><label>Label (optional)</label><input id="inpLabel" value="${esc(d.label)}" placeholder="e.g. North Junction" /></div>
-          <div class="field" style="width:110px;"><label>World</label><input id="inpWorld" value="${esc(d.worldName)}" /></div>
-          <div class="field" style="width:90px;"><label>Median X</label><input id="inpMx" type="number" value="${d.mx}" /></div>
-          <div class="field" style="width:90px;"><label>Road Y</label><input id="inpY" type="number" value="${d.roadY}" /></div>
-          <div class="field" style="width:90px;"><label>Median Z</label><input id="inpMz" type="number" value="${d.mz}" /></div>
-          <div class="field"><label>Shift Median Split</label><div class="row" style="gap:4px;"><button id="btnShiftL" class="small">← Left</button><button id="btnShiftR" class="small">Right →</button></div></div>
+          <div class="field" style="flex:1;min-width:140px;"><label>Label (optional)</label><input id="inpLabel" value="${esc(d.label)}" placeholder="e.g. Highway Jct" /></div>
+          <div class="field" style="width:96px;"><label>World</label><input id="inpWorld" value="${esc(d.worldName)}" /></div>
+          <div class="field"><label>Gantry Axis</label>
+            <select id="selAxis">
+              <option value="EW" ${d.axis==="EW"?"selected":""}>EW (faces S / N)</option>
+              <option value="NS" ${d.axis==="NS"?"selected":""}>NS (faces W / E)</option>
+            </select>
+          </div>
+          <div class="field" style="width:86px;"><label>P1 X</label><input id="inpX0" type="number" value="${d.x0}" /></div>
+          <div class="field" style="width:76px;"><label>Road Y</label><input id="inpY" type="number" value="${d.roadY}" /></div>
+          <div class="field" style="width:86px;"><label>P1 Z</label><input id="inpZ0" type="number" value="${d.z0}" /></div>
+          <div class="field"><label>Shift Anchor</label><div class="row" style="gap:4px;"><button id="btnShiftL" class="small">←</button><button id="btnShiftR" class="small">→</button></div></div>
         </div>
       </div>
 
       <div class="grid2">
         <div class="card">
-          <div class="card-title"><span>${state.activeSide === "primary" ? "Side A" : "Side B"} Structure &amp; Asymmetric Lanes</span></div>
+          <div class="card-title">
+            <span>Section #${state.selectedSecIdx+1} (${DIR_ARROW[sec.facing]} ${sec.facing}) · Lanes &amp; Margins</span>
+            <button id="btnDupSec" class="small">Duplicate Section</button>
+          </div>
           <div class="row" style="margin-bottom:10px;">
             <div class="field"><label>Facing</label>
-              <select id="selFacing" ${state.activeSide === "opposite" ? "disabled" : ""}>
-                ${["NORTH","SOUTH","EAST","WEST"].map(f => `<option ${cw.facing===f?"selected":""}>${f}</option>`).join("")}
+              <select id="selSecFacing">
+                <option value="${am.def}" ${sec.facing===am.def?"selected":""}>${DIR_ARROW[am.def]} ${am.def}</option>
+                <option value="${am.alt}" ${sec.facing===am.alt?"selected":""}>${DIR_ARROW[am.alt]} ${am.alt}</option>
               </select>
             </div>
             <div class="field"><label>Sign Style</label>
               <select id="selType">
-                <option value="TYPE_1_STANDARD" ${cw.signType==="TYPE_1_STANDARD"?"selected":""}>Type 1 — Standard</option>
-                <option value="TYPE_2_REGION_TILE" ${cw.signType==="TYPE_2_REGION_TILE"?"selected":""}>Type 2 — Region Tile</option>
+                <option value="TYPE_1_STANDARD" ${sec.signType==="TYPE_1_STANDARD"?"selected":""}>Type 1 — Standard</option>
+                <option value="TYPE_2_REGION_TILE" ${sec.signType==="TYPE_2_REGION_TILE"?"selected":""}>Type 2 — Region Tile</option>
               </select>
             </div>
-            <div class="field" style="width:82px;"><label>Clear H</label><input id="inpClearH" type="number" min="4" max="16" value="${cw.clearHeight}" /></div>
-            <div class="field" style="width:82px;"><label>Board H</label>
+            <div class="field" style="width:74px;"><label>Clear H</label><input id="inpClearH" type="number" min="4" max="16" value="${sec.clearHeight}" /></div>
+            <div class="field" style="width:86px;"><label>Board H</label>
               <select id="selBoardH">
-                <option value="2" ${cw.boardHeight===2?"selected":""}>2 blocks</option>
-                <option value="3" ${cw.boardHeight===3?"selected":""}>3 blocks</option>
+                <option value="2" ${sec.boardHeight===2?"selected":""}>2 blocks</option>
+                <option value="3" ${sec.boardHeight===3?"selected":""}>3 blocks</option>
               </select>
             </div>
           </div>
 
-          ${cw.signType === "TYPE_2_REGION_TILE" ? `
+          ${sec.signType === "TYPE_2_REGION_TILE" ? `
           <div class="row" style="margin-bottom:10px;padding:8px;background:var(--panel2);border-radius:8px;border:1px solid rgba(56,189,248,0.3);">
-            <div class="field" style="flex:1;"><label>Region Tile Vertical Text</label><input id="inpRegionText" value="${esc(cw.regionText)}" placeholder="Vertical text (splits per char)" /></div>
+            <div class="field" style="flex:1;"><label>Region Tile Vertical Text</label><input id="inpRegionText" value="${esc(sec.regionText)}" placeholder="Vertical text (splits per char)" /></div>
             <div class="field"><label>Tile Side</label>
               <select id="selRegionSide">
-                <option value="BOTH" ${cw.regionSide==="BOTH"?"selected":""}>Both Sides</option>
-                <option value="LEFT" ${cw.regionSide==="LEFT"?"selected":""}>Left Only</option>
-                <option value="RIGHT" ${cw.regionSide==="RIGHT"?"selected":""}>Right Only</option>
+                <option value="BOTH" ${sec.regionSide==="BOTH"?"selected":""}>Both Sides</option>
+                <option value="LEFT" ${sec.regionSide==="LEFT"?"selected":""}>Left Only</option>
+                <option value="RIGHT" ${sec.regionSide==="RIGHT"?"selected":""}>Right Only</option>
               </select>
             </div>
           </div>` : ""}
 
-          <div class="row" style="margin-bottom:8px;">
-            <span style="font-size:11px;color:var(--muted);">Presets:</span>
-            <button class="small" data-preset="1L">1L</button>
-            <button class="small" data-preset="2L">2L</button>
-            <button class="small" data-preset="2LW">2L Wide (7m)</button>
-            <button class="small" data-preset="2A">2L (2+3)</button>
-            <button class="small" data-preset="3LW">3L Wide (11m)</button>
-            <button class="small" data-preset="4L">4L (1+3)</button>
-          </div>
-
           <div class="row">
-            <div class="field" style="width:95px;"><label>Left Margin</label><input id="inpLM" type="number" min="0" max="12" value="${cw.leftMargin}" /></div>
-            <div class="field" style="width:95px;"><label>Right Margin</label><input id="inpRM" type="number" min="0" max="12" value="${cw.rightMargin}" /></div>
-            <div class="field"><label>Lanes (${cw.lanes.length}/5)</label>
+            <div class="field" style="width:92px;"><label>Left Margin</label><input id="inpLM" type="number" min="0" max="12" value="${sec.leftMargin}" /></div>
+            <div class="field" style="width:92px;"><label>Right Margin</label><input id="inpRM" type="number" min="0" max="12" value="${sec.rightMargin}" /></div>
+            <div class="field"><label>Lanes (${sec.lanes.length}/6)</label>
               <div class="row" style="gap:4px;">
                 <button id="btnAddLane" class="small">+ Add Lane</button>
                 <button id="btnRemLane" class="small">− Remove Last</button>
@@ -632,11 +679,12 @@
           </div>
 
           <div class="lane-chips">
-            ${cw.lanes.map((l, i) => `
+            ${sec.lanes.map((l, i) => `
               <div class="lane-chip">
                 <div style="font-weight:600;">Lane #${i+1} (${l.width}m)</div>
                 <div class="row" style="gap:3px;">
                   ${[2,3,4].map(w => `<button class="small ${l.width===w?"active":""}" data-lw="${i}:${w}">${w}</button>`).join("")}
+                  <input type="number" min="1" max="6" value="${l.width}" data-lwn="${i}" style="width:42px;padding:3px 4px;font-size:11px;" />
                 </div>
                 <button class="small ${l.hasArrow!==false?"active":""}" data-larrow="${i}">Arrow: ${l.hasArrow!==false?"ON":"OFF"}</button>
               </div>
@@ -646,7 +694,7 @@
 
         <div class="card">
           <div class="card-title">
-            <span>Selected Board #${state.selectedBoardIdx + 1} (${boardW} blocks wide · L${board.startLane+1}${board.endLane>board.startLane?`–L${board.endLane+1}`:""})</span>
+            <span>Sec #${state.selectedSecIdx+1} · Board #${state.selectedBoardIdx+1} (${boardW}m · L${board.startLane+1}${board.endLane>board.startLane?`–L${board.endLane+1}`:""})</span>
             <button id="btnBoardArrows" class="small ${board.showArrows?"active":""}">Arrows: ${board.showArrows?"ON":"OFF"}</button>
           </div>
 
@@ -674,8 +722,8 @@
             ${board.destinations.map((dest, di) => `
               <div class="dest-row">
                 <div class="dest-idx">#${di+1}</div>
-                <div class="field"><label>Chinese (ZH)</label><input data-dzh="${di}" value="${esc(dest.zh)}" placeholder="e.g. 中文地名" /></div>
-                <div class="field"><label>English (EN)</label><input data-den="${di}" value="${esc(dest.en)}" placeholder="e.g. English Name" /></div>
+                <div class="field"><label>Chinese (ZH)</label><input data-dzh="${di}" value="${esc(dest.zh)}" placeholder="Chinese name" /></div>
+                <div class="field"><label>English (EN)</label><input data-den="${di}" value="${esc(dest.en)}" placeholder="English name" /></div>
                 <div class="field"><label>ZH Scale</label><input data-dzs="${di}" type="number" step="0.1" min="0" max="5" value="${dest.zhScaleOverride || 0}" title="0 = Auto" /></div>
                 <div class="field"><label>EN Scale</label><input data-des="${di}" type="number" step="0.1" min="0" max="5" value="${dest.enScaleOverride || 0}" title="0 = Auto" /></div>
                 <div class="row" style="gap:3px;">
@@ -686,34 +734,46 @@
               </div>
             `).join("")}
           </div>
-          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Scale <code>0</code> = automatic fit. Set a number (e.g. <code>2.0</code> / <code>1.2</code>) to override manually.</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Scale <code>0</code> = auto-fit. Set a number (e.g. <code>2.0</code> / <code>1.2</code>) to override manually.</div>
         </div>
       </div>
     `;
 
-    bindEditorEvents(d, cw, board);
+    bindEditorEvents(d, sec, board);
   }
 
-  function bindEditorEvents(d, cw, board) {
-    // SVG interactive board & divider clicks
-    document.querySelectorAll("svg [data-board]").forEach(el => {
-      el.onclick = () => { state.selectedBoardIdx = Number(el.dataset.board); renderEditor(); };
-    });
-    document.querySelectorAll("svg [data-div]").forEach(el => {
+  function bindEditorEvents(d, sec, board) {
+    // SVG interactive clicks
+    document.querySelectorAll("svg [data-flipsec]").forEach(el => {
       el.onclick = () => {
-        const i = Number(el.dataset.div);
-        const pIdx = cw.panels.findIndex(p => i >= p.startLane && i <= p.endLane);
+        const si = Number(el.dataset.flipsec);
+        d.sections[si].facing = flipForAxis(d.axis, d.sections[si].facing);
+        markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("svg [data-board]").forEach(el => {
+      el.onclick = () => {
+        state.selectedSecIdx = Number(el.dataset.sec);
+        state.selectedBoardIdx = Number(el.dataset.board);
+        renderEditor();
+      };
+    });
+    document.querySelectorAll("svg [data-secdiv]").forEach(el => {
+      el.onclick = () => {
+        const [si, i] = el.dataset.secdiv.split(":").map(Number);
+        const targetSec = d.sections[si];
+        const pIdx = targetSec.panels.findIndex(p => i >= p.startLane && i <= p.endLane);
         if (pIdx < 0) return;
-        const cur = cw.panels[pIdx];
+        const cur = targetSec.panels[pIdx];
         if (i < cur.endLane) {
           const oldEnd = cur.endLane;
           cur.endLane = i;
-          cw.panels.splice(pIdx + 1, 0, {
+          targetSec.panels.splice(pIdx + 1, 0, {
             startLane: i + 1, endLane: oldEnd, color: cur.color, layoutMode: cur.layoutMode,
-            showArrows: cur.showArrows, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
+            showArrows: cur.showArrows, destinations: [{ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 }]
           });
-        } else if (pIdx + 1 < cw.panels.length) {
-          const next = cw.panels.splice(pIdx + 1, 1)[0];
+        } else if (pIdx + 1 < targetSec.panels.length) {
+          const next = targetSec.panels.splice(pIdx + 1, 1)[0];
           cur.endLane = next.endLane;
           const merged = [
             ...(cur.destinations || []).filter(x => x.zh || x.en),
@@ -721,98 +781,130 @@
           ];
           if (merged.length > 0) cur.destinations = merged;
         }
+        state.selectedSecIdx = si;
         state.selectedBoardIdx = pIdx;
         markDirty(); renderEditor();
       };
     });
 
-    $("btnToggleBoth").onclick = () => { state.previewBoth = !state.previewBoth; renderEditor(); };
     if ($("btnDelete")) $("btnDelete").onclick = deleteCurrent;
 
-    $("btnSideA").onclick = () => { state.activeSide = "primary"; state.selectedBoardIdx = 0; renderEditor(); };
-    $("btnSideB").onclick = () => {
-      if (!d.dualCarriageway || !d.opposite) {
-        d.dualCarriageway = true;
-        d.opposite = makeCw(oppFacing(d.primary.facing), [3, 3], [[0,0],[1,1]]);
-        markDirty();
-      }
-      state.activeSide = "opposite"; state.selectedBoardIdx = 0; renderEditor();
-    };
-    if ($("btnCopyAB")) $("btnCopyAB").onclick = () => {
-      const c = JSON.parse(JSON.stringify(d.primary));
-      c.facing = oppFacing(d.primary.facing);
-      d.opposite = c;
-      markDirty(); toast("Copied Side A → Side B"); renderEditor();
-    };
-    if ($("btnDisableB")) $("btnDisableB").onclick = () => {
-      d.dualCarriageway = false; state.activeSide = "primary"; state.selectedBoardIdx = 0;
+    // Section strip controls
+    document.querySelectorAll("[data-sels]").forEach(el => {
+      el.onclick = e => {
+        if (e.target.closest("[data-flips],[data-smv],[data-sdel]")) return;
+        state.selectedSecIdx = Number(el.dataset.sels);
+        state.selectedBoardIdx = 0;
+        renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-flips]").forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        const si = Number(el.dataset.flips);
+        d.sections[si].facing = flipForAxis(d.axis, d.sections[si].facing);
+        markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-smv]").forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        const [si, delta] = el.dataset.smv.split(":").map(Number);
+        const ni = si + delta;
+        if (ni < 0 || ni >= d.sections.length) return;
+        [d.sections[si], d.sections[ni]] = [d.sections[ni], d.sections[si]];
+        state.selectedSecIdx = ni;
+        markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-sdel]").forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        const si = Number(el.dataset.sdel);
+        if (d.sections.length <= 1) return;
+        d.sections.splice(si, 1);
+        state.selectedSecIdx = Math.max(0, Math.min(state.selectedSecIdx, d.sections.length - 1));
+        state.selectedBoardIdx = 0;
+        markDirty(); renderEditor();
+      };
+    });
+    $("btnAddSec").onclick = () => {
+      const last = d.sections[d.sections.length - 1];
+      const nextF = flipForAxis(d.axis, last.facing);
+      d.sections.push(makeSection(nextF, [3, 3]));
+      state.selectedSecIdx = d.sections.length - 1;
+      state.selectedBoardIdx = 0;
       markDirty(); renderEditor();
     };
+    $("btnDupSec").onclick = () => {
+      const copy = JSON.parse(JSON.stringify(sec));
+      d.sections.splice(state.selectedSecIdx + 1, 0, copy);
+      state.selectedSecIdx++;
+      markDirty(); renderEditor();
+    };
+    document.querySelectorAll("[data-pat]").forEach(btn => {
+      btn.onclick = () => {
+        const am = AXIS_META[d.axis];
+        const pat = btn.dataset.pat;
+        d.sections = Array.from(pat).map(ch => makeSection(ch === "0" ? am.def : am.alt, [3, 3]));
+        state.selectedSecIdx = 0; state.selectedBoardIdx = 0;
+        markDirty(); renderEditor();
+      };
+    });
 
     const bindNum = (id, fn) => { $(id).onchange = e => { fn(parseInt(e.target.value, 10) || 0); markDirty(); renderEditor(); }; };
     $("inpLabel").oninput = e => { d.label = e.target.value; markDirty(); };
     $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; markDirty(); };
-    bindNum("inpMx", v => d.mx = v);
-    bindNum("inpY", v => d.roadY = v);
-    bindNum("inpMz", v => d.mz = v);
-    $("btnShiftL").onclick = () => { const [rx, rz] = rightVec(d.primary.facing); d.mx -= rx; d.mz -= rz; markDirty(); renderEditor(); };
-    $("btnShiftR").onclick = () => { const [rx, rz] = rightVec(d.primary.facing); d.mx += rx; d.mz += rz; markDirty(); renderEditor(); };
-
-    $("selFacing").onchange = e => {
-      d.primary.facing = e.target.value;
-      if (d.opposite) d.opposite.facing = oppFacing(e.target.value);
+    $("selAxis").onchange = e => {
+      d.axis = e.target.value;
+      const am = AXIS_META[d.axis];
+      d.sections.forEach((s, i) => { s.facing = (i % 2 === 0) ? am.def : am.alt; });
       markDirty(); renderEditor();
     };
-    $("selType").onchange = e => { cw.signType = e.target.value; markDirty(); renderEditor(); };
-    $("inpClearH").onchange = e => { cw.clearHeight = Math.max(4, Math.min(16, parseInt(e.target.value,10)||6)); markDirty(); renderEditor(); };
-    $("selBoardH").onchange = e => { cw.boardHeight = parseInt(e.target.value, 10) || 2; markDirty(); renderEditor(); };
-    if ($("inpRegionText")) $("inpRegionText").oninput = e => { cw.regionText = e.target.value; markDirty(); const w = $("previewWrap"); if (w) w.innerHTML = buildSvgForSide(cw, state.activeSide==="primary"?"Side A":"Side B", true); bindEditorEvents(d, cw, board); };
-    if ($("selRegionSide")) $("selRegionSide").onchange = e => { cw.regionSide = e.target.value; markDirty(); renderEditor(); };
+    bindNum("inpX0", v => d.x0 = v);
+    bindNum("inpY", v => d.roadY = v);
+    bindNum("inpZ0", v => d.z0 = v);
+    $("btnShiftL").onclick = () => { d.x0 -= AXIS_META[d.axis].dx; d.z0 -= AXIS_META[d.axis].dz; markDirty(); renderEditor(); };
+    $("btnShiftR").onclick = () => { d.x0 += AXIS_META[d.axis].dx; d.z0 += AXIS_META[d.axis].dz; markDirty(); renderEditor(); };
 
-    document.querySelectorAll("[data-preset]").forEach(btn => {
-      btn.onclick = () => {
-        const k = btn.dataset.preset;
-        const map = {
-          "1L":  { w:[3],       r:[[0,0]],       lm:3, rm:3 },
-          "2L":  { w:[3,3],     r:[[0,0],[1,1]], lm:3, rm:3 },
-          "2LW": { w:[3,3],     r:[[0,1]],       lm:3, rm:3 },
-          "2A":  { w:[2,3],     r:[[0,0],[1,1]], lm:2, rm:2 },
-          "3LW": { w:[3,3,3],   r:[[0,2]],       lm:3, rm:3 },
-          "4L":  { w:[3,3,3,3], r:[[0,0],[1,3]], lm:3, rm:3 }
-        }[k];
-        if (!map) return;
-        cw.leftMargin = map.lm; cw.rightMargin = map.rm;
-        cw.lanes = map.w.map(w => ({ width: w, hasArrow: true }));
-        cw.panels = map.r.map(([s,e]) => ({
-          startLane: s, endLane: e, color: "EXPRESSWAY_GREEN", layoutMode: "COLUMNS",
-          showArrows: true, destinations: [{ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 }]
-        }));
-        state.selectedBoardIdx = 0; markDirty(); renderEditor();
-      };
-    });
+    $("selSecFacing").onchange = e => { sec.facing = e.target.value; markDirty(); renderEditor(); };
+    $("selType").onchange = e => { sec.signType = e.target.value; markDirty(); renderEditor(); };
+    $("inpClearH").onchange = e => { sec.clearHeight = Math.max(4, Math.min(16, parseInt(e.target.value,10)||6)); markDirty(); renderEditor(); };
+    $("selBoardH").onchange = e => { sec.boardHeight = parseInt(e.target.value, 10) || 2; markDirty(); renderEditor(); };
+    if ($("inpRegionText")) {
+      $("inpRegionText").oninput = e => { sec.regionText = e.target.value; markDirty(); };
+      $("inpRegionText").onchange = () => renderEditor();
+    }
+    if ($("selRegionSide")) $("selRegionSide").onchange = e => { sec.regionSide = e.target.value; markDirty(); renderEditor(); };
 
-    bindNum("inpLM", v => cw.leftMargin = Math.max(0, Math.min(12, v)));
-    bindNum("inpRM", v => cw.rightMargin = Math.max(0, Math.min(12, v)));
+    bindNum("inpLM", v => sec.leftMargin = Math.max(0, Math.min(12, v)));
+    bindNum("inpRM", v => sec.rightMargin = Math.max(0, Math.min(12, v)));
     $("btnAddLane").onclick = () => {
-      if (cw.lanes.length >= 5) return toast("Max 5 lanes per side", true);
-      cw.lanes.push({ width: 3, hasArrow: true });
-      normalizePanels(cw); markDirty(); renderEditor();
+      if (sec.lanes.length >= 6) return toast("Max 6 lanes per section", true);
+      sec.lanes.push({ width: 3, hasArrow: true });
+      normalizePanels(sec); markDirty(); renderEditor();
     };
     $("btnRemLane").onclick = () => {
-      if (cw.lanes.length <= 1) return toast("Min 1 lane", true);
-      cw.lanes.pop(); normalizePanels(cw); markDirty(); renderEditor();
+      if (sec.lanes.length <= 1) return toast("Min 1 lane", true);
+      sec.lanes.pop(); normalizePanels(sec); markDirty(); renderEditor();
     };
-
     document.querySelectorAll("[data-lw]").forEach(b => {
       b.onclick = () => {
         const [idx, w] = b.dataset.lw.split(":").map(Number);
-        cw.lanes[idx].width = w; markDirty(); renderEditor();
+        sec.lanes[idx].width = w; markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-lwn]").forEach(inp => {
+      inp.onchange = e => {
+        const i = Number(inp.dataset.lwn);
+        sec.lanes[i].width = Math.max(1, Math.min(6, parseInt(e.target.value, 10) || 3));
+        markDirty(); renderEditor();
       };
     });
     document.querySelectorAll("[data-larrow]").forEach(b => {
       b.onclick = () => {
         const i = Number(b.dataset.larrow);
-        cw.lanes[i].hasArrow = !(cw.lanes[i].hasArrow !== false);
+        sec.lanes[i].hasArrow = !(sec.lanes[i].hasArrow !== false);
         markDirty(); renderEditor();
       };
     });
@@ -822,21 +914,16 @@
       b.onclick = () => { board.color = b.dataset.color; markDirty(); renderEditor(); };
     });
     $("selLayoutMode").onchange = e => { board.layoutMode = e.target.value; markDirty(); renderEditor(); };
-
     $("btnAddDest").onclick = () => {
       board.destinations.push({ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 });
       markDirty(); renderEditor();
     };
-    const softPreviewRefresh = () => {
-      markDirty();
-      // Keep input focus! Only update SVG text cleanly on blur/change.
-    };
     document.querySelectorAll("[data-dzh]").forEach(inp => {
-      inp.oninput = e => { board.destinations[Number(inp.dataset.dzh)].zh = e.target.value; softPreviewRefresh(); };
+      inp.oninput = e => { board.destinations[Number(inp.dataset.dzh)].zh = e.target.value; markDirty(); };
       inp.onchange = () => renderEditor();
     });
     document.querySelectorAll("[data-den]").forEach(inp => {
-      inp.oninput = e => { board.destinations[Number(inp.dataset.den)].en = e.target.value; softPreviewRefresh(); };
+      inp.oninput = e => { board.destinations[Number(inp.dataset.den)].en = e.target.value; markDirty(); };
       inp.onchange = () => renderEditor();
     });
     document.querySelectorAll("[data-dzs]").forEach(inp => {
@@ -847,16 +934,14 @@
     });
     document.querySelectorAll("[data-dup]").forEach(b => {
       b.onclick = () => {
-        const i = Number(b.dataset.dup);
-        if (i <= 0) return;
+        const i = Number(b.dataset.dup); if (i <= 0) return;
         [board.destinations[i-1], board.destinations[i]] = [board.destinations[i], board.destinations[i-1]];
         markDirty(); renderEditor();
       };
     });
     document.querySelectorAll("[data-ddn]").forEach(b => {
       b.onclick = () => {
-        const i = Number(b.dataset.ddn);
-        if (i >= board.destinations.length - 1) return;
+        const i = Number(b.dataset.ddn); if (i >= board.destinations.length-1) return;
         [board.destinations[i+1], board.destinations[i]] = [board.destinations[i], board.destinations[i+1]];
         markDirty(); renderEditor();
       };
@@ -881,24 +966,24 @@
         action: "upsert",
         label: d.label,
         world_name: d.worldName,
-        mx: d.mx,
+        x0: d.x0,
         road_y: d.roadY,
-        mz: d.mz,
+        z0: d.z0,
         spec: {
+          version: 3,
           worldName: d.worldName,
-          mx: d.mx,
+          x0: d.x0,
           roadY: d.roadY,
-          mz: d.mz,
-          dualCarriageway: Boolean(d.dualCarriageway && d.opposite),
-          primary: d.primary,
-          opposite: d.opposite
+          z0: d.z0,
+          axis: d.axis,
+          sections: d.sections
         }
       };
       if (d.id) payload.id = d.id;
-      const res = await apiPost(payload, true);
+      const res = await apiPost(payload);
       const saved = res.sign;
       state.dirty = false;
-      toast(`Saved #${saved.id} (rev ${saved.revision}) — updating in Minecraft!`);
+      toast(`Saved #${saved.id} [${patternOf(d)}] (rev ${saved.revision}) — updating in Minecraft!`);
       await loadSigns();
       selectSign(saved.id, true);
     } catch (e) {
@@ -912,7 +997,7 @@
     if (!state.draft || !state.draft.id) return;
     if (!confirm(`Delete gantry #${state.draft.id} and restore original blocks in Minecraft?`)) return;
     try {
-      await apiPost({ action: "delete", id: state.draft.id }, true);
+      await apiPost({ action: "delete", id: state.draft.id });
       toast(`Deleted #${state.draft.id} — restoring blocks in Minecraft!`);
       state.selectedId = null; state.draft = null; state.dirty = false;
       $("btnSave").disabled = true;
@@ -923,18 +1008,6 @@
     }
   }
 
-  function openTokenModal() {
-    $("tokenInput").value = getToken();
-    $("tokenModal").style.display = "flex";
-  }
-
-  $("btnToken").onclick = openTokenModal;
-  $("btnTokenCancel").onclick = () => { $("tokenModal").style.display = "none"; };
-  $("btnTokenSave").onclick = () => {
-    localStorage.setItem(TOKEN_KEY, $("tokenInput").value.trim());
-    $("tokenModal").style.display = "none";
-    toast("Admin token saved locally in browser!");
-  };
   $("btnRefresh").onclick = loadSigns;
   $("btnSave").onclick = saveCurrent;
   $("btnNew").onclick = createNewGantry;
