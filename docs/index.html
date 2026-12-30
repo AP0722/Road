@@ -74,7 +74,7 @@
   .color-dot.selected { border-color: #ffffff; transform: scale(1.12); }
 
   .dest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-  .dest-row { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 28px 1fr 1fr 74px 74px auto; gap: 8px; align-items: end; }
+  .dest-row { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 28px 1fr 74px 1fr 74px auto; gap: 8px; align-items: end; }
   .dest-idx { font-weight: 700; color: var(--accent); align-self: center; text-align: center; }
 
   .toast { position: fixed; right: 18px; bottom: 18px; background: #1e293b; border: 1px solid var(--accent); color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 500; box-shadow: 0 8px 28px rgba(0,0,0,0.45); display: none; z-index: 99; }
@@ -163,7 +163,7 @@
     return (facing === m.def || facing === m.alt) ? facing : m.def;
   }
 
-  function makeSection(facing = "SOUTH", widths = [3, 3], ranges = null, lm = 3, rm = 3) {
+  function makeSection(facing = "SOUTH", widths = [3, 3], ranges = null, lm = 0, rm = 0) {
     const lanes = widths.map(w => ({ width: w, hasArrow: true }));
     const panelRanges = ranges || widths.map((_, i) => [i, i]);
     return {
@@ -189,6 +189,7 @@
     };
   }
 
+  /** Mutates panel objects IN-PLACE so existing references are never detached. */
   function normalizePanels(sec) {
     const n = sec.lanes.length;
     if (n === 0) { sec.panels = []; return; }
@@ -204,13 +205,16 @@
     let next = 0;
     for (const p of sec.panels) {
       if (next >= n) break;
-      const s = next;
-      const e = Math.max(s, Math.min(n - 1, p.endLane));
+      p.startLane = next;
+      p.endLane = Math.max(next, Math.min(n - 1, p.endLane));
+      if (!p.color || !PANEL_COLORS[p.color]) p.color = "EXPRESSWAY_GREEN";
+      if (!p.layoutMode) p.layoutMode = "COLUMNS";
+      if (typeof p.showArrows !== "boolean") p.showArrows = true;
       if (!Array.isArray(p.destinations) || p.destinations.length === 0) {
         p.destinations = [{ zh: p.zh || "", en: p.en || "", zhScaleOverride: 0, enScaleOverride: 0 }];
       }
-      fixed.push({ ...p, startLane: s, endLane: e });
-      next = e + 1;
+      fixed.push(p);
+      next = p.endLane + 1;
     }
     for (let i = next; i < n; i++) {
       fixed.push({
@@ -221,11 +225,11 @@
     sec.panels = fixed;
   }
 
+  /** Strictly read-only layout computation — does NOT mutate or clone sec.panels. */
   function computeGantryLayout(draft) {
     let cursorU = 0;
     const secLayouts = draft.sections.map((sec, sIdx) => {
-      sec.facing = normForAxis(draft.axis, sec.facing);
-      normalizePanels(sec);
+      const facing = normForAxis(draft.axis, sec.facing);
       const sumLanes = sec.lanes.reduce((a, l) => a + l.width, 0);
       const divs = Math.max(0, sec.lanes.length - 1);
       const innerWidth = sec.leftMargin + sumLanes + divs + sec.rightMargin;
@@ -238,10 +242,114 @@
         return { startU: s, endU: e, width: l.width, centerU: Math.floor((s + e) / 2), hasArrow: l.hasArrow !== false };
       });
       cursorU = uRight; // next section shares this pillar
-      return { sIdx, uLeft, uRight, innerWidth, totalWidth: innerWidth + 2, laneCoords };
+      return { sIdx, facing, uLeft, uRight, innerWidth, totalWidth: innerWidth + 2, laneCoords };
     });
     const totalGantryWidth = secLayouts.length ? secLayouts[secLayouts.length - 1].uRight + 1 : 0;
     return { secLayouts, totalGantryWidth };
+  }
+
+  // Exact Minecraft default font pixel widths (matches TextLayoutCalculator.java)
+  const PIXELS_PER_BLOCK = 40.0;
+  const PANEL_H_MARGIN = 0.15;
+  const BASE_ZH_Y = 0.125;
+
+  function estimateMcPx(text) {
+    if (!text) return 0;
+    let max = 0;
+    for (const line of String(text).split("\n")) {
+      let w = 0;
+      for (const ch of line) {
+        const cp = ch.codePointAt(0);
+        if (cp > 0x2E7F) w += 9;
+        else if ("i!.,:;'|".includes(ch)) w += 2;
+        else if (ch === "l") w += 3;
+        else if (" It()[]".includes(ch)) w += 4;
+        else if (ch === "f" || ch === "k") w += 5;
+        else w += 6;
+      }
+      if (w > max) max = w;
+    }
+    return max;
+  }
+
+  function countLines(text) {
+    if (!text) return 0;
+    return String(text).split("\n").length;
+  }
+
+  function roundToStep(val, step) {
+    return Math.round(val / step) * step;
+  }
+
+  function clampRounded(val, min, max, step) {
+    const r = roundToStep(Math.max(min, Math.min(max, val)), step);
+    return Math.max(min, Math.min(max, r));
+  }
+
+  function tryWrapTwoLines(text) {
+    if (!text || text.includes("\n")) return text;
+    const len = text.length;
+    const mid = Math.floor(len / 2);
+    let best = -1, bestScore = Infinity;
+    for (let i = 1; i < len - 1; i++) {
+      const c = text[i];
+      if (c === "," || c === " ") {
+        const score = Math.abs(i - mid) + (c === "," ? 0 : 4);
+        if (score < bestScore) { bestScore = score; best = i; }
+      }
+    }
+    if (best < 0) return text;
+    const first = (text[best] === "," ? text.slice(0, best + 1) : text.slice(0, best)).trim();
+    const second = text.slice(best + 1).trim();
+    return (first && second) ? `${first}\n${second}` : text;
+  }
+
+  function computePreviewLayout(rawZh, rawEn, slotW, bandH, zhDef = 2.5, zhMin = 1.0, enDef = 1.5, enMin = 0.8, zhOv = 0, enOv = 0) {
+    const zh = String(rawZh || "").trim();
+    let en = String(rawEn || "").trim();
+    const usableW = Math.max(0.5, slotW - PANEL_H_MARGIN);
+
+    let zhScale = zhOv > 0 ? zhOv : zhDef;
+    if (zh && zhOv <= 0) {
+      const w1 = estimateMcPx(zh) / PIXELS_PER_BLOCK;
+      if (w1 * zhDef > usableW) zhScale = clampRounded(usableW / w1, zhMin, zhDef, 0.05);
+    }
+
+    let enScale = enOv > 0 ? enOv : enDef;
+    if (en && enOv <= 0) {
+      let w1 = estimateMcPx(en) / PIXELS_PER_BLOCK;
+      if (!en.includes("\n") && w1 * enDef > usableW && slotW >= 5.0) {
+        const wrapped = tryWrapTwoLines(en);
+        if (wrapped !== en) {
+          const ww1 = estimateMcPx(wrapped) / PIXELS_PER_BLOCK;
+          if (ww1 * enDef <= usableW || ww1 < w1 * 0.85) { en = wrapped; w1 = ww1; }
+        }
+      }
+      if (w1 * enDef > usableW) enScale = clampRounded(usableW / w1, enMin, enDef, 0.05);
+    }
+
+    const maxTop = Math.max(0.6, bandH - 0.08);
+    const zhYOffset = BASE_ZH_Y;
+    let enYOffset = BASE_ZH_Y + 0.25 * zhScale;
+
+    if (zhOv <= 0 && enOv <= 0 && en) {
+      const enLines = Math.max(1, countLines(en));
+      const zhLines = zh ? Math.max(1, countLines(zh)) : 0;
+      const needed = zhYOffset + zhLines * 0.25 * zhScale + enLines * 0.25 * enScale;
+      if (needed > maxTop) {
+        const avail = Math.max(0.35, maxTop - zhYOffset);
+        const rawTotal = zhLines * 0.25 * zhScale + enLines * 0.25 * enScale;
+        const ratio = avail / rawTotal;
+        if (zhLines > 0) zhScale = Math.max(0.6, roundToStep(zhScale * ratio, 0.05));
+        enScale = Math.max(0.5, roundToStep(enScale * ratio, 0.05));
+        enYOffset = zhYOffset + zhLines * 0.25 * zhScale;
+      }
+    } else if (zhOv <= 0 && zh) {
+      const zhLines = Math.max(1, countLines(zh));
+      const maxZh = (maxTop - zhYOffset) / (zhLines * 0.25);
+      if (zhScale > maxZh) zhScale = Math.max(0.6, roundToStep(maxZh, 0.05));
+    }
+    return { zh, zhScale, zhYOffset, en, enScale, enYOffset };
   }
 
   function migrateSpec(row) {
@@ -257,6 +365,7 @@
         roadY: sp.roadY ?? row.road_y ?? 64,
         z0: sp.z0 ?? row.mz ?? 0,
         axis,
+        includePillars: Boolean(sp.includePillars),
         sections: sp.sections,
         revision: row.revision || 0
       };
@@ -276,7 +385,9 @@
       label: row.label || "",
       worldName: row.world_name || sp.worldName || "world",
       x0, roadY: row.road_y ?? sp.roadY ?? 64, z0,
-      axis, sections,
+      axis,
+      includePillars: false,
+      sections,
       revision: row.revision || 0
     };
   }
@@ -346,7 +457,8 @@
     state.draft = {
       id: null, label: "", worldName: "world", x0: 0, roadY: 70, z0: 0,
       axis: "EW",
-      sections: [makeSection("SOUTH", [3, 3], [[0, 1]])],
+      includePillars: false,
+      sections: [makeSection("SOUTH", [3, 3], [[0, 1]], 0, 0)],
       revision: 0
     };
     state.selectedSecIdx = 0;
@@ -439,13 +551,44 @@
         }
       });
 
-      // Horizontal truss
-      parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoardTop + 4}" width="${(lay.innerWidth+1)*scale}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
+      // Type 2 Region Tile positions (needed for no-pillar span & rendering)
+      const tileUs = [];
+      if (sec.signType === "TYPE_2_REGION_TILE" && sec.panels.length > 0) {
+        const firstS = lay.laneCoords[sec.panels[0].startLane].startU;
+        const lastE = lay.laneCoords[sec.panels[sec.panels.length-1].endLane].endU;
+        if (sec.regionSide === "BOTH" || sec.regionSide === "LEFT") {
+          if (firstS - 2 > lay.uLeft) tileUs.push(firstS - 2);
+          else if (lay.uLeft + 1 < firstS) tileUs.push(lay.uLeft + 1);
+        }
+        if (sec.regionSide === "BOTH" || sec.regionSide === "RIGHT") {
+          if (lastE + 2 < lay.uRight) tileUs.push(lastE + 2);
+          else if (lay.uRight - 1 > lastE) tileUs.push(lay.uRight - 1);
+        }
+      }
 
-      // Top cap
-      parts.push(`<rect x="${secX}" y="${yCap}" width="${secW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+      // Horizontal truss & top cap (strictly board/tile span when includePillars is false!)
+      let minSignU = Infinity, maxSignU = -Infinity;
+      sec.panels.forEach(p => {
+        const ps = lay.laneCoords[p.startLane].startU;
+        const pe = lay.laneCoords[p.endLane].endU;
+        if (ps < minSignU) minSignU = ps;
+        if (pe > maxSignU) maxSignU = pe;
+      });
+      tileUs.forEach(tu => {
+        if (tu < minSignU) minSignU = tu;
+        if (tu > maxSignU) maxSignU = tu;
+      });
 
-      // Type 2 Region Tiles
+      if (draft.includePillars) {
+        parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoardTop + 4}" width="${(lay.innerWidth+1)*scale}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
+        parts.push(`<rect x="${secX}" y="${yCap}" width="${secW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+      } else if (minSignU <= maxSignU) {
+        const spanW = (maxSignU - minSignU + 1) * scale;
+        parts.push(`<rect x="${uToX(minSignU)}" y="${yBoardTop + 4}" width="${spanW}" height="${Math.max(4, bPxH - 8)}" fill="#64748b"/>`);
+        parts.push(`<rect x="${uToX(minSignU)}" y="${yCap}" width="${spanW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+      }
+
+      // Draw Type 2 Region Tiles
       const drawTile = uTile => {
         parts.push(`<rect x="${uToX(uTile)}" y="${yBoardTop}" width="${scale}" height="${bPxH}" fill="#38bdf8" stroke="#0f172a" stroke-width="1.2"/>`);
         const chars = Array.from((sec.regionText || "").trim());
@@ -457,18 +600,27 @@
           });
         }
       };
-      if (sec.signType === "TYPE_2_REGION_TILE" && sec.panels.length > 0) {
-        const firstS = lay.laneCoords[sec.panels[0].startLane].startU;
-        const lastE = lay.laneCoords[sec.panels[sec.panels.length-1].endLane].endU;
-        if (sec.regionSide === "BOTH" || sec.regionSide === "LEFT") {
-          if (firstS - 2 > lay.uLeft) drawTile(firstS - 2);
-          else if (lay.uLeft + 1 < firstS) drawTile(lay.uLeft + 1);
+      tileUs.forEach(drawTile);
+
+      // Helper: render English ON TOP, Chinese ON BOTTOM using exact Minecraft /tdt offsets & scales
+      const yBoardBottom = yBoardTop + bPxH;
+      const renderPlacedPair = (cx, bandBaseY, layTxt, fg) => {
+        if (layTxt.zh) {
+          const zhFs = Math.max(7, layTxt.zhScale * 0.215 * scale);
+          const yZh = yBoardBottom - (bandBaseY + layTxt.zhYOffset + 0.03 * layTxt.zhScale) * scale;
+          parts.push(`<text data-lang="zh" x="${cx}" y="${yZh.toFixed(2)}" fill="${fg}" font-size="${zhFs.toFixed(2)}" font-weight="700" text-anchor="middle">${esc(layTxt.zh)}</text>`);
         }
-        if (sec.regionSide === "BOTH" || sec.regionSide === "RIGHT") {
-          if (lastE + 2 < lay.uRight) drawTile(lastE + 2);
-          else if (lay.uRight - 1 > lastE) drawTile(lay.uRight - 1);
+        if (layTxt.en) {
+          const enFs = Math.max(6, layTxt.enScale * 0.215 * scale);
+          const enLines = layTxt.en.split("\n");
+          const yEnBottom = yBoardBottom - (bandBaseY + layTxt.enYOffset + 0.03 * layTxt.enScale) * scale;
+          const lineStep = layTxt.enScale * 0.25 * scale;
+          enLines.forEach((ln, li) => {
+            const yLn = yEnBottom - (enLines.length - 1 - li) * lineStep;
+            parts.push(`<text data-lang="en" x="${cx}" y="${yLn.toFixed(2)}" fill="${fg}" font-size="${enFs.toFixed(2)}" text-anchor="middle">${esc(ln)}</text>`);
+          });
         }
-      }
+      };
 
       // Boards
       sec.panels.forEach((p, pIdx) => {
@@ -490,29 +642,31 @@
         } else if (dests.length === 1 || p.layoutMode === "JOINED") {
           const zh = dests.map(d => (d.zh||"").trim()).filter(Boolean).join("、");
           const en = dests.map(d => (d.en||"").trim()).filter(Boolean).join(", ");
-          const zhFs = Math.min(scale*0.62, Math.max(8, (bw - 8) / Math.max(1, zh.length * 0.95)));
-          const enFs = Math.min(scale*0.36, Math.max(6.5, (bw - 8) / Math.max(1, en.length * 0.56)));
-          parts.push(`<text x="${bx+bw/2}" y="${yBoardTop+bPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(zh)}</text>`);
-          parts.push(`<text x="${bx+bw/2}" y="${yBoardTop+bPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(en)}</text>`);
+          const zhOv = dests.length === 1 ? (dests[0].zhScaleOverride || 0) : 0;
+          const enOv = dests.length === 1 ? (dests[0].enScaleOverride || 0) : 0;
+          const layTxt = computePreviewLayout(zh, en, wBlocks, bH, 2.5, 1.0, 1.5, 0.8, zhOv, enOv);
+          renderPlacedPair(bx + bw/2, 0, layTxt, col.fg);
         } else if (p.layoutMode === "COLUMNS") {
+          const slotWBlocks = wBlocks / dests.length;
           const slotW = bw / dests.length;
           dests.forEach((d, di) => {
             const cx = bx + slotW * (di + 0.5);
-            if (di > 0) parts.push(`<line x1="${bx+slotW*di}" y1="${yBoardTop+4}" x2="${bx+slotW*di}" y2="${yBoardTop+bPxH-4}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
-            const zhFs = Math.min(scale*0.56, Math.max(7.5, (slotW - 6) / Math.max(1, (d.zh||"").length * 0.95)));
-            const enFs = Math.min(scale*0.32, Math.max(6, (slotW - 6) / Math.max(1, (d.en||"").length * 0.56)));
-            parts.push(`<text x="${cx}" y="${yBoardTop+bPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
-            parts.push(`<text x="${cx}" y="${yBoardTop+bPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+            if (di > 0) parts.push(`<line x1="${bx+slotW*di}" y1="${yBoardTop+4}" x2="${bx+slotW*di}" y2="${yBoardBottom-4}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+            const layTxt = computePreviewLayout(d.zh, d.en, slotWBlocks, bH, 2.5, 1.0, 1.5, 0.8, d.zhScaleOverride || 0, d.enScaleOverride || 0);
+            renderPlacedPair(cx, 0, layTxt, col.fg);
           });
         } else {
-          const bandH = bPxH / dests.length;
+          const bandH = (bH - 0.15) / dests.length;
+          const bandZhDef = Math.min(2.5, Math.max(0.8, (bandH * 0.55) / 0.25));
+          const bandEnDef = Math.min(1.5, Math.max(0.6, (bandH * 0.38) / 0.25));
           dests.forEach((d, di) => {
-            const by = yBoardTop + bandH * di;
-            if (di > 0) parts.push(`<line x1="${bx+4}" y1="${by}" x2="${bx+bw-4}" y2="${by}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
-            const zhFs = Math.min(bandH*0.48, Math.max(7, (bw - 8) / Math.max(1, (d.zh||"").length * 0.95)));
-            const enFs = Math.min(bandH*0.30, Math.max(5.5, (bw - 8) / Math.max(1, (d.en||"").length * 0.56)));
-            parts.push(`<text x="${bx+bw/2}" y="${by+bandH*0.50}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
-            parts.push(`<text x="${bx+bw/2}" y="${by+bandH*0.86}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+            const bandBaseY = (dests.length - 1 - di) * bandH;
+            if (di > 0) {
+              const divY = yBoardBottom - (dests.length - di) * bandH * scale;
+              parts.push(`<line x1="${bx+4}" y1="${divY}" x2="${bx+bw-4}" y2="${divY}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+            }
+            const layTxt = computePreviewLayout(d.zh, d.en, wBlocks, bandH, bandZhDef, 0.7, bandEnDef, 0.5, d.zhScaleOverride || 0, d.enScaleOverride || 0);
+            renderPlacedPair(bx + bw/2, bandBaseY, layTxt, col.fg);
           });
         }
         parts.push(`</g>`);
@@ -539,14 +693,16 @@
         parts.push(`</g>`);
       }
 
-      // Pillars (left pillar drawn for all; right pillar drawn for last section — shared interior pillars drawn crisply!)
-      parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
-      if (sIdx === draft.sections.length - 1) {
-        parts.push(`<rect x="${uToX(lay.uRight)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
-      }
-      parts.push(`<text x="${uToX(lay.uLeft)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+1}</text>`);
-      if (sIdx === draft.sections.length - 1) {
-        parts.push(`<text x="${uToX(lay.uRight)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+2}</text>`);
+      // Pillars (ONLY drawn when draft.includePillars is true!)
+      if (draft.includePillars) {
+        parts.push(`<rect data-pillar="true" x="${uToX(lay.uLeft)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+        if (sIdx === draft.sections.length - 1) {
+          parts.push(`<rect data-pillar="true" x="${uToX(lay.uRight)+scale*0.26}" y="${yBoardTop}" width="${scale*0.48}" height="${bPxH + arrowAreaH + roadH}" fill="#94a3b8" stroke="#1e293b" stroke-width="0.7"/>`);
+        }
+        parts.push(`<text x="${uToX(lay.uLeft)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+1}</text>`);
+        if (sIdx === draft.sections.length - 1) {
+          parts.push(`<text x="${uToX(lay.uRight)+scale/2}" y="${svgH-6}" fill="#f59e0b" font-size="9" text-anchor="middle">P${sIdx+2}</text>`);
+        }
       }
     });
 
@@ -562,11 +718,11 @@
     }
     const d = state.draft;
     if (state.selectedSecIdx >= d.sections.length) state.selectedSecIdx = 0;
+    d.sections.forEach(s => { s.facing = normForAxis(d.axis, s.facing); normalizePanels(s); });
     const sec = d.sections[state.selectedSecIdx];
-    normalizePanels(sec);
     if (state.selectedBoardIdx >= sec.panels.length) state.selectedBoardIdx = 0;
-    const board = sec.panels[state.selectedBoardIdx];
     const { secLayouts, totalGantryWidth } = computeGantryLayout(d);
+    const board = sec.panels[state.selectedBoardIdx];
     const sLay = secLayouts[state.selectedSecIdx];
     const boardW = sLay.laneCoords[board.endLane].endU - sLay.laneCoords[board.startLane].startU + 1;
     const am = AXIS_META[d.axis];
@@ -574,15 +730,18 @@
     main.innerHTML = `
       <div class="card">
         <div class="card-title">
-          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks</span>
+          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW)"} · ${d.axis} [${patternOf(d)}] · Total ${totalGantryWidth} blocks · ${d.includePillars ? "Pillars ON" : "No Pillars"}</span>
           <div class="row" style="gap:6px;">
-            ${d.id ? `<button id="btnDelete" class="small danger">🗑 Delete &amp; Restore</button>` : ""}
+            <button id="btnTogglePillars" type="button" class="small ${d.includePillars ? "active" : ""}">Pillars: ${d.includePillars ? "ON" : "OFF"}</button>
+            ${d.id ? `<button id="btnCopyPlace" type="button" class="small">📋 Copy /tsign place ${esc(d.id)}</button>` : ""}
+            ${d.id ? `<button id="btnDelete" type="button" class="small danger">🗑 Delete &amp; Restore</button>` : ""}
           </div>
         </div>
         <div class="preview-wrap">${buildContinuousSvg(d)}</div>
         <div class="preview-hint">
-          <b>ALL directions shown together!</b> Click any <b>colored direction badge</b> (<code>▼ SOUTH</code> / <code>▲ NORTH</code>) to flip that section's direction.
-          Click any <b>board</b> to edit its text &amp; destinations. Click the <b>vertical bar between lanes</b> to merge (removes 1m wall) or split.
+          <b>Exact /tdt order:</b> English ON TOP (<code>+0.75</code>, scale <code>1.5</code>) · Chinese ON BOTTOM (<code>+0.125</code>, scale <code>2.5</code>).
+          No pillars by default — place the whole sign in-game with <b>1 Right-click</b> or <code>/tsign place &lt;id&gt;</code>.
+          Click a <b>direction badge</b> to flip, a <b>board</b> to edit, or a <b>lane divider bar</b> to merge/split.
         </div>
       </div>
 
@@ -699,9 +858,9 @@
           </div>
 
           <div class="row" style="margin-bottom:10px;">
-            <div class="field"><label>Board Color</label>
+            <div class="field"><label>Board Color · ${esc((PANEL_COLORS[board.color] || {}).label || board.color)}</label>
               <div class="row" style="gap:5px;">
-                ${Object.entries(PANEL_COLORS).map(([k, v]) => `<button class="color-dot ${board.color===k?"selected":""}" data-color="${k}" title="${v.label}" style="background:${v.hex};"></button>`).join("")}
+                ${Object.entries(PANEL_COLORS).map(([k, v]) => `<button type="button" class="color-dot ${board.color===k?"selected":""}" data-color="${k}" title="${v.label}" style="background:${v.hex};"></button>`).join("")}
               </div>
             </div>
             <div class="field" style="flex:1;min-width:190px;"><label>Multi-Destination Layout</label>
@@ -715,34 +874,35 @@
 
           <div class="row" style="justify-content:space-between;">
             <span style="font-size:12px;font-weight:600;">Destinations (${board.destinations.length})</span>
-            <button id="btnAddDest" class="small primary">+ Add Destination</button>
+            <button id="btnAddDest" type="button" class="small primary">+ Add Destination</button>
           </div>
 
           <div class="dest-list">
             ${board.destinations.map((dest, di) => `
               <div class="dest-row">
                 <div class="dest-idx">#${di+1}</div>
-                <div class="field"><label>Chinese (ZH)</label><input data-dzh="${di}" value="${esc(dest.zh)}" placeholder="Chinese name" /></div>
-                <div class="field"><label>English (EN)</label><input data-den="${di}" value="${esc(dest.en)}" placeholder="English name" /></div>
-                <div class="field"><label>ZH Scale</label><input data-dzs="${di}" type="number" step="0.1" min="0" max="5" value="${dest.zhScaleOverride || 0}" title="0 = Auto" /></div>
-                <div class="field"><label>EN Scale</label><input data-des="${di}" type="number" step="0.1" min="0" max="5" value="${dest.enScaleOverride || 0}" title="0 = Auto" /></div>
+                <div class="field"><label>English (EN · Top)</label><input data-den="${di}" value="${esc(dest.en)}" placeholder="English name" /></div>
+                <div class="field"><label>EN Scale</label><input data-des="${di}" type="number" step="0.1" min="0" max="5" value="${dest.enScaleOverride || 0}" title="0 = Auto (1.5)" /></div>
+                <div class="field"><label>Chinese (ZH · Bottom)</label><input data-dzh="${di}" value="${esc(dest.zh)}" placeholder="Chinese name" /></div>
+                <div class="field"><label>ZH Scale</label><input data-dzs="${di}" type="number" step="0.1" min="0" max="5" value="${dest.zhScaleOverride || 0}" title="0 = Auto (2.5)" /></div>
                 <div class="row" style="gap:3px;">
-                  <button class="small" data-dup="${di}" title="Move up">↑</button>
-                  <button class="small" data-ddn="${di}" title="Move down">↓</button>
-                  <button class="small danger" data-ddel="${di}" title="Remove">×</button>
+                  <button type="button" class="small" data-dup="${di}" title="Move up">↑</button>
+                  <button type="button" class="small" data-ddn="${di}" title="Move down">↓</button>
+                  <button type="button" class="small danger" data-ddel="${di}" title="Remove">×</button>
                 </div>
               </div>
             `).join("")}
           </div>
-          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Scale <code>0</code> = auto-fit. Set a number (e.g. <code>2.0</code> / <code>1.2</code>) to override manually.</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Scale <code>0</code> = auto-fit (matches <code>/tdt</code>: EN <code>1.5</code> on top, ZH <code>2.5</code> on bottom). Set a number to override manually.</div>
         </div>
       </div>
     `;
 
-    bindEditorEvents(d, sec, board);
+    bindEditorEvents(d, sec);
   }
 
-  function bindEditorEvents(d, sec, board) {
+  function bindEditorEvents(d, sec) {
+    const getBoard = () => sec.panels[state.selectedBoardIdx];
     // SVG interactive clicks
     document.querySelectorAll("svg [data-flipsec]").forEach(el => {
       el.onclick = () => {
@@ -787,6 +947,23 @@
       };
     });
 
+    $("btnTogglePillars").onclick = () => {
+      d.includePillars = !d.includePillars;
+      markDirty(); renderEditor();
+    };
+    if ($("btnCopyPlace")) {
+      $("btnCopyPlace").onclick = () => {
+        const cmd = `/tsign place ${d.id}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmd).then(
+            () => toast(`Copied ${cmd} — paste in Minecraft & Right-click 1 block!`),
+            () => toast(`Run in Minecraft: ${cmd}`)
+          );
+        } else {
+          toast(`Run in Minecraft: ${cmd}`);
+        }
+      };
+    }
     if ($("btnDelete")) $("btnDelete").onclick = deleteCurrent;
 
     // Section strip controls
@@ -909,48 +1086,51 @@
       };
     });
 
-    $("btnBoardArrows").onclick = () => { board.showArrows = !board.showArrows; markDirty(); renderEditor(); };
-    document.querySelectorAll("[data-color]").forEach(b => {
-      b.onclick = () => { board.color = b.dataset.color; markDirty(); renderEditor(); };
+    $("btnBoardArrows").onclick = () => { const b = getBoard(); b.showArrows = !b.showArrows; markDirty(); renderEditor(); };
+    document.querySelectorAll("[data-color]").forEach(btn => {
+      btn.onclick = () => { getBoard().color = btn.dataset.color; markDirty(); renderEditor(); };
     });
-    $("selLayoutMode").onchange = e => { board.layoutMode = e.target.value; markDirty(); renderEditor(); };
+    $("selLayoutMode").onchange = e => { getBoard().layoutMode = e.target.value; markDirty(); renderEditor(); };
     $("btnAddDest").onclick = () => {
-      board.destinations.push({ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 });
+      getBoard().destinations.push({ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 });
       markDirty(); renderEditor();
     };
     document.querySelectorAll("[data-dzh]").forEach(inp => {
-      inp.oninput = e => { board.destinations[Number(inp.dataset.dzh)].zh = e.target.value; markDirty(); };
+      inp.oninput = e => { getBoard().destinations[Number(inp.dataset.dzh)].zh = e.target.value; markDirty(); };
       inp.onchange = () => renderEditor();
     });
     document.querySelectorAll("[data-den]").forEach(inp => {
-      inp.oninput = e => { board.destinations[Number(inp.dataset.den)].en = e.target.value; markDirty(); };
+      inp.oninput = e => { getBoard().destinations[Number(inp.dataset.den)].en = e.target.value; markDirty(); };
       inp.onchange = () => renderEditor();
     });
     document.querySelectorAll("[data-dzs]").forEach(inp => {
-      inp.onchange = e => { board.destinations[Number(inp.dataset.dzs)].zhScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
+      inp.onchange = e => { getBoard().destinations[Number(inp.dataset.dzs)].zhScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
     });
     document.querySelectorAll("[data-des]").forEach(inp => {
-      inp.onchange = e => { board.destinations[Number(inp.dataset.des)].enScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
+      inp.onchange = e => { getBoard().destinations[Number(inp.dataset.des)].enScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
     });
-    document.querySelectorAll("[data-dup]").forEach(b => {
-      b.onclick = () => {
-        const i = Number(b.dataset.dup); if (i <= 0) return;
-        [board.destinations[i-1], board.destinations[i]] = [board.destinations[i], board.destinations[i-1]];
+    document.querySelectorAll("[data-dup]").forEach(btn => {
+      btn.onclick = () => {
+        const b = getBoard();
+        const i = Number(btn.dataset.dup); if (i <= 0) return;
+        [b.destinations[i-1], b.destinations[i]] = [b.destinations[i], b.destinations[i-1]];
         markDirty(); renderEditor();
       };
     });
-    document.querySelectorAll("[data-ddn]").forEach(b => {
-      b.onclick = () => {
-        const i = Number(b.dataset.ddn); if (i >= board.destinations.length-1) return;
-        [board.destinations[i+1], board.destinations[i]] = [board.destinations[i], board.destinations[i+1]];
+    document.querySelectorAll("[data-ddn]").forEach(btn => {
+      btn.onclick = () => {
+        const b = getBoard();
+        const i = Number(btn.dataset.ddn); if (i >= b.destinations.length-1) return;
+        [b.destinations[i+1], b.destinations[i]] = [b.destinations[i], b.destinations[i+1]];
         markDirty(); renderEditor();
       };
     });
-    document.querySelectorAll("[data-ddel]").forEach(b => {
-      b.onclick = () => {
-        const i = Number(b.dataset.ddel);
-        board.destinations.splice(i, 1);
-        if (board.destinations.length === 0) board.destinations.push({ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 });
+    document.querySelectorAll("[data-ddel]").forEach(btn => {
+      btn.onclick = () => {
+        const b = getBoard();
+        const i = Number(btn.dataset.ddel);
+        b.destinations.splice(i, 1);
+        if (b.destinations.length === 0) b.destinations.push({ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 });
         markDirty(); renderEditor();
       };
     });
@@ -976,6 +1156,7 @@
           roadY: d.roadY,
           z0: d.z0,
           axis: d.axis,
+          includePillars: Boolean(d.includePillars),
           sections: d.sections
         }
       };
