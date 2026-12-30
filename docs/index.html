@@ -126,13 +126,21 @@
   };
 
   const AXIS_META = {
-    EW: { code: "W→E", label: "West → East (+X) · Looking NORTH · faces S / N", dx:  1, dz:  0, def: "SOUTH", alt: "NORTH", leftEnd: "← WEST (-X)",  rightEnd: "EAST (+X) →" },
-    WE: { code: "E→W", label: "East → West (-X) · Looking SOUTH · faces N / S", dx: -1, dz:  0, def: "NORTH", alt: "SOUTH", leftEnd: "← EAST (+X)",  rightEnd: "WEST (-X) →" },
-    NS: { code: "N→S", label: "North → South (+Z) · Looking EAST · faces W / E", dx:  0, dz:  1, def: "WEST",  alt: "EAST",  leftEnd: "← NORTH (-Z)", rightEnd: "SOUTH (+Z) →" },
-    SN: { code: "S→N", label: "South → North (-Z) · Looking WEST · faces E / W", dx:  0, dz: -1, def: "EAST",  alt: "WEST",  leftEnd: "← SOUTH (+Z)", rightEnd: "NORTH (-Z) →" }
+    EW: { code: "W→E", label: "West → East (+X) · Looking NORTH · Left=W, Right=E (N/S traffic)", dx:  1, dz:  0, def: "SOUTH", alt: "NORTH", leftEnd: "← WEST (-X)",  rightEnd: "EAST (+X) →" },
+    WE: { code: "E→W", label: "East → West (-X) · Looking SOUTH · Left=E, Right=W (S/N traffic)", dx: -1, dz:  0, def: "NORTH", alt: "SOUTH", leftEnd: "← EAST (+X)",  rightEnd: "WEST (-X) →" },
+    NS: { code: "N→S", label: "North → South (+Z) · Looking EAST · Left=N, Right=S (E/W traffic)", dx:  0, dz:  1, def: "WEST",  alt: "EAST",  leftEnd: "← NORTH (-Z)", rightEnd: "SOUTH (+Z) →" },
+    SN: { code: "S→N", label: "South → North (-Z) · Looking WEST · Left=S, Right=N (W/E traffic)", dx:  0, dz: -1, def: "EAST",  alt: "WEST",  leftEnd: "← SOUTH (+Z)", rightEnd: "NORTH (-Z) →" }
   };
   const axisCode = k => (AXIS_META[k] && AXIS_META[k].code) || k;
-  const DIR_ARROW = { SOUTH: "▼", NORTH: "▲", WEST: "◄", EAST: "►" };
+  // Internal `facing` stores Minecraft BlockFace of the sign's text front-face.
+  // Drivers heading NORTHBOUND (-Z) see a sign whose text faces SOUTH (+Z), etc.
+  const BOUND_META = {
+    SOUTH: { name: "NORTHBOUND", short: "NORTH", code: "N", arrow: "▲", color: "#0284c7", face: "S" },
+    NORTH: { name: "SOUTHBOUND", short: "SOUTH", code: "S", arrow: "▼", color: "#d97706", face: "N" },
+    WEST:  { name: "EASTBOUND",  short: "EAST",  code: "E", arrow: "►", color: "#0284c7", face: "W" },
+    EAST:  { name: "WESTBOUND",  short: "WEST",  code: "W", arrow: "◄", color: "#d97706", face: "E" }
+  };
+  const boundOf = facing => BOUND_META[facing] || BOUND_META.SOUTH;
 
   let state = {
     signs: [],
@@ -475,7 +483,7 @@
   }
 
   function patternOf(draft) {
-    return (draft.sections || []).map(s => (s.facing || "S")[0]).join("|");
+    return (draft.sections || []).map(s => boundOf(s.facing).code).join("|");
   }
 
   function markDirty() {
@@ -651,14 +659,15 @@
         parts.push(`<rect x="${secX}" y="18" width="${secW}" height="${svgH - 22}" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.55)" stroke-dasharray="5 3" stroke-width="1.5" rx="6"/>`);
       }
 
-      // Clickable Direction Badge above section (flips S<->N or W<->E!)
-      const badgeColor = (sec.facing === "SOUTH" || sec.facing === "WEST") ? "#0284c7" : "#d97706";
-      const badgeW = Math.min(secW - 8, 128);
+      // Clickable Traffic Direction Badge above section (flips bound, e.g. NORTHBOUND <-> SOUTHBOUND)
+      const bm = boundOf(sec.facing);
+      const flipBm = boundOf(flipForAxis(draft.axis, sec.facing));
+      const badgeW = Math.min(secW - 6, 184);
       const badgeX = secX + (secW - badgeW) / 2;
       parts.push(`<g class="clickable" data-flipsec="${sIdx}">`);
-      parts.push(`<title>Click to flip Section #${sIdx+1} direction (${sec.facing} ↔ ${flipForAxis(draft.axis, sec.facing)})</title>`);
-      parts.push(`<rect x="${badgeX}" y="24" width="${badgeW}" height="24" rx="6" fill="${badgeColor}" stroke="${isActiveSec?"#ffffff":"none"}" stroke-width="1.5"/>`);
-      parts.push(`<text x="${secX + secW/2}" y="40" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">#${sIdx+1} ${DIR_ARROW[sec.facing]} ${sec.facing} (${sec.lanes.map(l=>l.width).join("+")})</text>`);
+      parts.push(`<title>Traffic going ${bm.name} (text faces ${bm.face}) — click to flip to ${flipBm.name}</title>`);
+      parts.push(`<rect x="${badgeX}" y="24" width="${badgeW}" height="24" rx="6" fill="${bm.color}" stroke="${isActiveSec?"#ffffff":"none"}" stroke-width="1.5"/>`);
+      parts.push(`<text x="${secX + secW/2}" y="40" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">#${sIdx+1} ${bm.arrow} ${bm.name} (${sec.lanes.map(l=>l.width).join("+")})</text>`);
       parts.push(`</g>`);
 
       // Lanes on road deck
@@ -974,30 +983,32 @@
         <div class="card-title">
           <span>Sections &amp; Directions (Arbitrary Order — choose any sequence!)</span>
           <div class="row" style="gap:5px;">
-            <span style="font-size:11px;color:var(--muted);">Quick patterns:</span>
-            <button type="button" class="small" data-pat="0">${am.def[0]}</button>
-            <button type="button" class="small" data-pat="1">${am.alt[0]}</button>
-            <button type="button" class="small" data-pat="01">${am.def[0]}|${am.alt[0]}</button>
-            <button type="button" class="small" data-pat="10">${am.alt[0]}|${am.def[0]}</button>
-            <button type="button" class="small" data-pat="010">${am.def[0]}|${am.alt[0]}|${am.def[0]}</button>
-            <button type="button" class="small" data-pat="101">${am.alt[0]}|${am.def[0]}|${am.alt[0]}</button>
-            <button type="button" class="small" data-pat="1010">${am.alt[0]}|${am.def[0]}|${am.alt[0]}|${am.def[0]}</button>
+            <span style="font-size:11px;color:var(--muted);">Quick patterns (traffic bound):</span>
+            <button type="button" class="small" data-pat="0">${boundOf(am.def).code}</button>
+            <button type="button" class="small" data-pat="1">${boundOf(am.alt).code}</button>
+            <button type="button" class="small" data-pat="01">${boundOf(am.def).code}|${boundOf(am.alt).code}</button>
+            <button type="button" class="small" data-pat="10">${boundOf(am.alt).code}|${boundOf(am.def).code}</button>
+            <button type="button" class="small" data-pat="010">${boundOf(am.def).code}|${boundOf(am.alt).code}|${boundOf(am.def).code}</button>
+            <button type="button" class="small" data-pat="101">${boundOf(am.alt).code}|${boundOf(am.def).code}|${boundOf(am.alt).code}</button>
+            <button type="button" class="small" data-pat="1010">${boundOf(am.alt).code}|${boundOf(am.def).code}|${boundOf(am.alt).code}|${boundOf(am.def).code}</button>
             <button id="btnFlipAll" type="button" class="small">⇄ Flip All</button>
           </div>
         </div>
         <div class="section-strip" style="margin-bottom:12px;">
-          ${d.sections.map((s, si) => `
+          ${d.sections.map((s, si) => {
+            const bm = boundOf(s.facing);
+            return `
             <div class="sec-pill ${si===state.selectedSecIdx?"active":""}" data-sels="${si}">
               <span style="font-weight:700;">#${si+1}</span>
-              <span class="dir-tag dir-${s.facing}" data-flips="${si}" title="Click to flip">${DIR_ARROW[s.facing]} ${s.facing}</span>
+              <span class="dir-tag dir-${s.facing}" data-flips="${si}" title="Traffic going ${bm.name} (text faces ${bm.face}) — click to flip">${bm.arrow} ${bm.name}</span>
               <span style="color:var(--muted);font-size:11px;">[${s.lanes.map(l=>l.width).join("+")}]</span>
               ${si > 0 ? `<button type="button" class="small" data-smv="${si}:-1" title="Move left">←</button>` : ""}
               ${si < d.sections.length-1 ? `<button type="button" class="small" data-smv="${si}:1" title="Move right">→</button>` : ""}
               ${d.sections.length > 1 ? `<button type="button" class="small danger" data-sdel="${si}" title="Remove section">×</button>` : ""}
-            </div>
-          `).join("")}
-          <button id="btnAddSecDef" type="button" class="small primary">+ Add ${am.def}</button>
-          <button id="btnAddSecAlt" type="button" class="small primary">+ Add ${am.alt}</button>
+            </div>`;
+          }).join("")}
+          <button id="btnAddSecDef" type="button" class="small primary">+ Add ${boundOf(am.def).name}</button>
+          <button id="btnAddSecAlt" type="button" class="small primary">+ Add ${boundOf(am.alt).name}</button>
         </div>
 
         <div class="row">
@@ -1021,14 +1032,14 @@
       <div class="grid2">
         <div class="card">
           <div class="card-title">
-            <span>Section #${state.selectedSecIdx+1} (${DIR_ARROW[sec.facing]} ${sec.facing}) · Lanes &amp; Margins</span>
+            <span>Section #${state.selectedSecIdx+1} (${boundOf(sec.facing).arrow} ${boundOf(sec.facing).name}) · Lanes &amp; Margins</span>
             <button id="btnDupSec" type="button" class="small">Duplicate Section</button>
           </div>
           <div class="row" style="margin-bottom:10px;">
-            <div class="field"><label>Facing</label>
+            <div class="field"><label>Traffic Direction</label>
               <select id="selSecFacing">
-                <option value="${am.def}" ${sec.facing===am.def?"selected":""}>${DIR_ARROW[am.def]} ${am.def}</option>
-                <option value="${am.alt}" ${sec.facing===am.alt?"selected":""}>${DIR_ARROW[am.alt]} ${am.alt}</option>
+                <option value="${am.def}" ${sec.facing===am.def?"selected":""}>${boundOf(am.def).arrow} ${boundOf(am.def).name} (text faces ${boundOf(am.def).face})</option>
+                <option value="${am.alt}" ${sec.facing===am.alt?"selected":""}>${boundOf(am.alt).arrow} ${boundOf(am.alt).name} (text faces ${boundOf(am.alt).face})</option>
               </select>
             </div>
             <div class="field"><label>Sign Style</label>
