@@ -173,7 +173,7 @@
       regionSide: "BOTH",
       leftMargin: lm,
       rightMargin: rm,
-      clearHeight: 6,
+      clearHeight: 0,
       boardHeight: 2,
       barrierTopOffset: 2,
       enabled: true,
@@ -740,20 +740,24 @@
         <div class="preview-wrap">${buildContinuousSvg(d)}</div>
         <div class="preview-hint">
           <b>Exact /tdt order:</b> English ON TOP (<code>+0.75</code>, scale <code>1.5</code>) · Chinese ON BOTTOM (<code>+0.125</code>, scale <code>2.5</code>).
-          No pillars by default — place the whole sign in-game with <b>1 Right-click</b> or <code>/tsign place &lt;id&gt;</code>.
+          Right-click any block with <code>/tsign wand</code> in Minecraft to open the <b>Sign Picker</b> menu and choose which sign to place directly at that block's Y (no floating, no pillars by default)!
           Click a <b>direction badge</b> to flip, a <b>board</b> to edit, or a <b>lane divider bar</b> to merge/split.
         </div>
       </div>
 
       <div class="card">
         <div class="card-title">
-          <span>Sections &amp; Directions (Arbitrary Order — S, S|N, S|N|S, N|S|N|S…)</span>
+          <span>Sections &amp; Directions (Arbitrary Order — choose any sequence!)</span>
           <div class="row" style="gap:5px;">
             <span style="font-size:11px;color:var(--muted);">Quick patterns:</span>
-            <button class="small" data-pat="0">1 Sec</button>
-            <button class="small" data-pat="01">S|N</button>
-            <button class="small" data-pat="010">S|N|S</button>
-            <button class="small" data-pat="1010">N|S|N|S</button>
+            <button type="button" class="small" data-pat="0">${am.def[0]}</button>
+            <button type="button" class="small" data-pat="1">${am.alt[0]}</button>
+            <button type="button" class="small" data-pat="01">${am.def[0]}|${am.alt[0]}</button>
+            <button type="button" class="small" data-pat="10">${am.alt[0]}|${am.def[0]}</button>
+            <button type="button" class="small" data-pat="010">${am.def[0]}|${am.alt[0]}|${am.def[0]}</button>
+            <button type="button" class="small" data-pat="101">${am.alt[0]}|${am.def[0]}|${am.alt[0]}</button>
+            <button type="button" class="small" data-pat="1010">${am.alt[0]}|${am.def[0]}|${am.alt[0]}|${am.def[0]}</button>
+            <button id="btnFlipAll" type="button" class="small">⇄ Flip All</button>
           </div>
         </div>
         <div class="section-strip" style="margin-bottom:12px;">
@@ -762,12 +766,13 @@
               <span style="font-weight:700;">#${si+1}</span>
               <span class="dir-tag dir-${s.facing}" data-flips="${si}" title="Click to flip">${DIR_ARROW[s.facing]} ${s.facing}</span>
               <span style="color:var(--muted);font-size:11px;">[${s.lanes.map(l=>l.width).join("+")}]</span>
-              ${si > 0 ? `<button class="small" data-smv="${si}:-1" title="Move left">←</button>` : ""}
-              ${si < d.sections.length-1 ? `<button class="small" data-smv="${si}:1" title="Move right">→</button>` : ""}
-              ${d.sections.length > 1 ? `<button class="small danger" data-sdel="${si}" title="Remove section">×</button>` : ""}
+              ${si > 0 ? `<button type="button" class="small" data-smv="${si}:-1" title="Move left">←</button>` : ""}
+              ${si < d.sections.length-1 ? `<button type="button" class="small" data-smv="${si}:1" title="Move right">→</button>` : ""}
+              ${d.sections.length > 1 ? `<button type="button" class="small danger" data-sdel="${si}" title="Remove section">×</button>` : ""}
             </div>
           `).join("")}
-          <button id="btnAddSec" class="small primary">+ Add Section</button>
+          <button id="btnAddSecDef" type="button" class="small primary">+ Add ${am.def}</button>
+          <button id="btnAddSecAlt" type="button" class="small primary">+ Add ${am.alt}</button>
         </div>
 
         <div class="row">
@@ -779,10 +784,10 @@
               <option value="NS" ${d.axis==="NS"?"selected":""}>NS (faces W / E)</option>
             </select>
           </div>
-          <div class="field" style="width:86px;"><label>P1 X</label><input id="inpX0" type="number" value="${d.x0}" /></div>
-          <div class="field" style="width:76px;"><label>Road Y</label><input id="inpY" type="number" value="${d.roadY}" /></div>
-          <div class="field" style="width:86px;"><label>P1 Z</label><input id="inpZ0" type="number" value="${d.z0}" /></div>
-          <div class="field"><label>Shift Anchor</label><div class="row" style="gap:4px;"><button id="btnShiftL" class="small">←</button><button id="btnShiftR" class="small">→</button></div></div>
+          <div class="field" style="width:86px;"><label>Anchor X</label><input id="inpX0" type="number" value="${d.x0}" /></div>
+          <div class="field" style="width:96px;"><label>${d.includePillars ? "Road Y" : "Sign Bottom Y"}</label><input id="inpY" type="number" value="${d.roadY}" /></div>
+          <div class="field" style="width:86px;"><label>Anchor Z</label><input id="inpZ0" type="number" value="${d.z0}" /></div>
+          <div class="field"><label>Shift Anchor</label><div class="row" style="gap:4px;"><button id="btnShiftL" type="button" class="small">←</button><button id="btnShiftR" type="button" class="small">→</button></div></div>
         </div>
       </div>
 
@@ -790,7 +795,7 @@
         <div class="card">
           <div class="card-title">
             <span>Section #${state.selectedSecIdx+1} (${DIR_ARROW[sec.facing]} ${sec.facing}) · Lanes &amp; Margins</span>
-            <button id="btnDupSec" class="small">Duplicate Section</button>
+            <button id="btnDupSec" type="button" class="small">Duplicate Section</button>
           </div>
           <div class="row" style="margin-bottom:10px;">
             <div class="field"><label>Facing</label>
@@ -805,7 +810,9 @@
                 <option value="TYPE_2_REGION_TILE" ${sec.signType==="TYPE_2_REGION_TILE"?"selected":""}>Type 2 — Region Tile</option>
               </select>
             </div>
-            <div class="field" style="width:74px;"><label>Clear H</label><input id="inpClearH" type="number" min="4" max="16" value="${sec.clearHeight}" /></div>
+            ${d.includePillars
+              ? `<div class="field" style="width:74px;"><label>Clear H</label><input id="inpClearH" type="number" min="0" max="16" value="${sec.clearHeight}" /></div>`
+              : `<div class="field"><label>Height</label><span style="font-size:11px;color:var(--muted);padding:7px 2px;">Direct Y (no float)</span></div>`}
             <div class="field" style="width:86px;"><label>Board H</label>
               <select id="selBoardH">
                 <option value="2" ${sec.boardHeight===2?"selected":""}>2 blocks</option>
@@ -949,6 +956,9 @@
 
     $("btnTogglePillars").onclick = () => {
       d.includePillars = !d.includePillars;
+      if (d.includePillars) {
+        d.sections.forEach(s => { if ((s.clearHeight || 0) < 4) s.clearHeight = 6; });
+      }
       markDirty(); renderEditor();
     };
     if ($("btnCopyPlace")) {
@@ -1005,12 +1015,22 @@
         markDirty(); renderEditor();
       };
     });
-    $("btnAddSec").onclick = () => {
-      const last = d.sections[d.sections.length - 1];
-      const nextF = flipForAxis(d.axis, last.facing);
-      d.sections.push(makeSection(nextF, [3, 3]));
+    $("btnAddSecDef").onclick = () => {
+      const am = AXIS_META[d.axis];
+      d.sections.push(makeSection(am.def, [3, 3]));
       state.selectedSecIdx = d.sections.length - 1;
       state.selectedBoardIdx = 0;
+      markDirty(); renderEditor();
+    };
+    $("btnAddSecAlt").onclick = () => {
+      const am = AXIS_META[d.axis];
+      d.sections.push(makeSection(am.alt, [3, 3]));
+      state.selectedSecIdx = d.sections.length - 1;
+      state.selectedBoardIdx = 0;
+      markDirty(); renderEditor();
+    };
+    $("btnFlipAll").onclick = () => {
+      d.sections.forEach(s => { s.facing = flipForAxis(d.axis, s.facing); });
       markDirty(); renderEditor();
     };
     $("btnDupSec").onclick = () => {
@@ -1033,9 +1053,12 @@
     $("inpLabel").oninput = e => { d.label = e.target.value; markDirty(); };
     $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; markDirty(); };
     $("selAxis").onchange = e => {
+      const oldAm = AXIS_META[d.axis] || AXIS_META.EW;
       d.axis = e.target.value;
-      const am = AXIS_META[d.axis];
-      d.sections.forEach((s, i) => { s.facing = (i % 2 === 0) ? am.def : am.alt; });
+      const newAm = AXIS_META[d.axis] || AXIS_META.EW;
+      d.sections.forEach(s => {
+        s.facing = (s.facing === oldAm.alt) ? newAm.alt : newAm.def;
+      });
       markDirty(); renderEditor();
     };
     bindNum("inpX0", v => d.x0 = v);
@@ -1046,7 +1069,9 @@
 
     $("selSecFacing").onchange = e => { sec.facing = e.target.value; markDirty(); renderEditor(); };
     $("selType").onchange = e => { sec.signType = e.target.value; markDirty(); renderEditor(); };
-    $("inpClearH").onchange = e => { sec.clearHeight = Math.max(4, Math.min(16, parseInt(e.target.value,10)||6)); markDirty(); renderEditor(); };
+    if ($("inpClearH")) {
+      $("inpClearH").onchange = e => { sec.clearHeight = Math.max(0, Math.min(16, parseInt(e.target.value,10) || 0)); markDirty(); renderEditor(); };
+    }
     $("selBoardH").onchange = e => { sec.boardHeight = parseInt(e.target.value, 10) || 2; markDirty(); renderEditor(); };
     if ($("inpRegionText")) {
       $("inpRegionText").oninput = e => { sec.regionText = e.target.value; markDirty(); };
