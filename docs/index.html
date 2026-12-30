@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrafficSign Studio — Highway Direction Sign Editor</title>
+<style>
+  :root {
+    --bg: #0d111a;
+    --panel: #141a28;
+    --panel2: #1b2336;
+    --border: rgba(255,255,255,0.09);
+    --text: #e6ebf5;
+    --muted: #8b96ad;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --danger: #ef4444;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Inter", "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif; font-size: 13px; }
+  button, input, select { font-family: inherit; font-size: 13px; color: var(--text); }
+  button { cursor: pointer; background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; transition: 0.12s; }
+  button:hover { background: #26314a; border-color: rgba(255,255,255,0.2); }
+  button.primary { background: #15803d; border-color: #22c55e; font-weight: 600; }
+  button.primary:hover { background: #16a34a; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; }
+  button.danger:hover { background: #991b1b; }
+  button.active { background: #0284c7; border-color: #38bdf8; font-weight: 600; }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  input, select { background: #0b0f18; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .app { display: grid; grid-template-columns: 270px 1fr; grid-template-rows: 54px 1fr; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  header .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  header .badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: rgba(56,189,248,0.16); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
+  header .actions { display: flex; align-items: center; gap: 8px; }
+
+  aside { background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .side-top { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); }
+  .side-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .gantry-item { padding: 9px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--border); cursor: pointer; }
+  .gantry-item:hover { border-color: rgba(255,255,255,0.22); }
+  .gantry-item.selected { background: #162a45; border-color: var(--accent); }
+  .gantry-item .top { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 3px; }
+  .gantry-item .meta { font-size: 11px; color: var(--muted); }
+
+  main { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 14px; }
+  .card-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+
+  .preview-wrap { background: #0a0e16; border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow-x: auto; text-align: center; }
+  .preview-hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  svg.gantry-svg { max-width: 100%; height: auto; display: inline-block; user-select: none; }
+  svg .clickable { cursor: pointer; }
+  svg .clickable:hover { filter: brightness(1.18); }
+
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--muted); }
+
+  .lane-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .lane-chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; min-width: 110px; }
+  .color-dot { width: 24px; height: 24px; border-radius: 6px; border: 2px solid transparent; padding: 0; }
+  .color-dot.selected { border-color: #ffffff; transform: scale(1.12); }
+
+  .dest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .dest-row { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: grid; grid-template-columns: 28px 1fr 1fr 78px 78px auto; gap: 8px; align-items: end; }
+  .dest-idx { font-weight: 700; color: var(--accent); align-self: center; text-align: center; }
+
+  .toast { position: fixed; right: 18px; bottom: 18px; background: #1e293b; border: 1px solid var(--accent); color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 500; box-shadow: 0 8px 28px rgba(0,0,0,0.45); display: none; z-index: 99; }
+  .toast.err { border-color: var(--danger); background: #450a0a; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: 420px; max-width: 92vw; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span>🛣️ TrafficSign Studio</span>
+      <span class="badge">Live Supabase Sync</span>
+      <span id="statusPill" class="badge" style="color:#94a3b8;border-color:rgba(148,163,184,0.35);background:transparent;">Loading…</span>
+    </div>
+    <div class="actions">
+      <button id="btnToken">🔑 Admin Token</button>
+      <button id="btnRefresh">↻ Refresh</button>
+      <button id="btnSave" class="primary" disabled>☁ Save &amp; Sync to Minecraft</button>
+    </div>
+  </header>
+
+  <aside>
+    <div class="side-top">
+      <button id="btnNew" class="primary" style="width:100%;">+ New Gantry</button>
+      <input id="searchBox" type="text" placeholder="Filter by ID, label, coords…" />
+    </div>
+    <div id="gantryList" class="side-list"></div>
+  </aside>
+
+  <main id="editorMain">
+    <div class="empty">Select a gantry on the left or click <strong>+ New Gantry</strong> to start editing.</div>
+  </main>
+</div>
+
+<div id="tokenModal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin:0;">Supabase Admin Token</h3>
+    <div style="color:var(--muted);line-height:1.45;">
+      Enter your <code>ISR_ADMIN_TOKEN</code> once to save &amp; sync highway signs directly to Minecraft. Stored only in this browser's <code>localStorage</code>.
+    </div>
+    <input id="tokenInput" type="password" placeholder="Paste ISR_ADMIN_TOKEN…" />
+    <div class="row" style="justify-content:flex-end;">
+      <button id="btnTokenCancel">Cancel</button>
+      <button id="btnTokenSave" class="primary">Save Token</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const API_URL = "https://mkyqzgfpqebjmmqvdfmk.supabase.co/functions/v1/traffic-sign-api";
+  const TOKEN_KEY = "trafficsign_admin_token";
+
+  const PANEL_COLORS = {
+    EXPRESSWAY_GREEN: { label: "Expressway Green", hex: "#70B919", fg: "#FFFFFF" },
+    REGIONAL_BLUE:    { label: "Regional Blue",    hex: "#2D2F8F", fg: "#FFFFFF" },
+    DARK_GREEN:       { label: "Dark Green",       hex: "#495B24", fg: "#FFFFFF" },
+    YELLOW:           { label: "Yellow",           hex: "#F1AF15", fg: "#111111" },
+    WHITE:            { label: "White",            hex: "#CFD5D6", fg: "#111111" }
+  };
+
+  let state = {
+    signs: [],
+    selectedId: null,
+    draft: null,        // { id, label, worldName, mx, roadY, mz, dualCarriageway, primary, opposite }
+    activeSide: "primary",
+    selectedBoardIdx: 0,
+    previewBoth: false,
+    dirty: false
+  };
+
+  const $ = id => document.getElementById(id);
+  const getToken = () => localStorage.getItem(TOKEN_KEY) || "";
+
+  function toast(msg, isErr = false) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast" + (isErr ? " err" : "");
+    t.style.display = "block";
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = "none"; }, 3200);
+  }
+
+  function makeCw(facing = "SOUTH", widths = [3, 3], ranges = [[0,0],[1,1]], lm = 3, rm = 3) {
+    return {
+      facing,
+      signType: "TYPE_1_STANDARD",
+      regionText: "",
+      regionSide: "BOTH",
+      leftMargin: lm,
+      rightMargin: rm,
+      clearHeight: 6,
+      boardHeight: 2,
+      barrierTopOffset: 2,
+      enabled: true,
+      lanes: widths.map(w => ({ width: w, hasArrow: true })),
+      panels: ranges.map(([s, e]) => ({
+        startLane: s,
+        endLane: e,
+        color: "EXPRESSWAY_GREEN",
+        layoutMode: "COLUMNS",
+        showArrows: true,
+        destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
+      }))
+    };
+  }
+
+  function computeLayout(cw) {
+    const lanes = cw.lanes || [];
+    const sumLanes = lanes.reduce((a, l) => a + l.width, 0);
+    const dividers = Math.max(0, lanes.length - 1);
+    const innerWidth = cw.leftMargin + sumLanes + dividers + cw.rightMargin;
+    const uRight = 0;
+    const uLeft = -(innerWidth + 1);
+    let cur = uLeft + 1 + cw.leftMargin;
+    const laneCoords = lanes.map(l => {
+      const s = cur, e = cur + l.width - 1;
+      cur = e + 2;
+      return { startU: s, endU: e, width: l.width, centerU: Math.floor((s + e) / 2), hasArrow: l.hasArrow !== false };
+    });
+    return { uLeft, uRight, innerWidth, totalWidth: innerWidth + 2, laneCoords };
+  }
+
+  function normalizePanels(cw) {
+    const n = cw.lanes.length;
+    if (n === 0) { cw.panels = []; return; }
+    if (!cw.panels || cw.panels.length === 0) {
+      cw.panels = cw.lanes.map((_, i) => ({
+        startLane: i, endLane: i, color: "EXPRESSWAY_GREEN", layoutMode: "COLUMNS",
+        showArrows: true, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
+      }));
+      return;
+    }
+    cw.panels.sort((a, b) => a.startLane - b.startLane);
+    const fixed = [];
+    let next = 0;
+    for (const p of cw.panels) {
+      if (next >= n) break;
+      const s = next;
+      const e = Math.max(s, Math.min(n - 1, p.endLane));
+      if (!Array.isArray(p.destinations) || p.destinations.length === 0) {
+        p.destinations = [{ zh: p.zh || "", en: p.en || "", zhScaleOverride: 0, enScaleOverride: 0 }];
+      }
+      fixed.push({ ...p, startLane: s, endLane: e });
+      next = e + 1;
+    }
+    for (let i = next; i < n; i++) {
+      fixed.push({
+        startLane: i, endLane: i, color: "EXPRESSWAY_GREEN", layoutMode: "COLUMNS",
+        showArrows: true, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
+      });
+    }
+    cw.panels = fixed;
+  }
+
+  function activeCw() {
+    if (!state.draft) return null;
+    if (state.activeSide === "opposite" && state.draft.dualCarriageway && state.draft.opposite) {
+      return state.draft.opposite;
+    }
+    state.activeSide = "primary";
+    return state.draft.primary;
+  }
+
+  function oppFacing(f) {
+    return { NORTH: "SOUTH", SOUTH: "NORTH", EAST: "WEST", WEST: "EAST" }[f] || "NORTH";
+  }
+
+  function rightVec(f) {
+    return { SOUTH: [1,0], NORTH: [-1,0], WEST: [0,1], EAST: [0,-1] }[f] || [1,0];
+  }
+
+  function markDirty() {
+    state.dirty = true;
+    $("btnSave").disabled = false;
+    $("btnSave").textContent = "☁ Save & Sync*";
+  }
+
+  async function apiPost(payload, needsAuth = false) {
+    const headers = { "Content-Type": "application/json" };
+    if (needsAuth) {
+      const tok = getToken();
+      if (!tok) {
+        openTokenModal();
+        throw new Error("Please enter your ISR_ADMIN_TOKEN first.");
+      }
+      headers["x-isr-admin-token"] = tok;
+    }
+    const r = await fetch(API_URL, { method: "POST", headers, body: JSON.stringify(payload) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || data.ok === false) {
+      throw new Error(data.error || `HTTP ${r.status}`);
+    }
+    return data;
+  }
+
+  async function loadSigns() {
+    $("statusPill").textContent = "Syncing…";
+    try {
+      const data = await apiPost({ action: "list" }, false);
+      state.signs = data.signs || [];
+      $("statusPill").textContent = `${state.signs.length} gantries online`;
+      $("statusPill").style.color = "#4ade80";
+      $("statusPill").style.borderColor = "rgba(74,222,128,0.4)";
+      renderSidebar();
+
+      const qp = new URLSearchParams(location.search).get("id");
+      if (!state.selectedId && qp && state.signs.some(s => s.id === qp)) {
+        selectSign(qp);
+      } else if (state.selectedId && !state.dirty) {
+        const refreshed = state.signs.find(s => s.id === state.selectedId);
+        if (refreshed) selectSign(refreshed.id, true);
+      }
+    } catch (e) {
+      $("statusPill").textContent = "Offline / Error";
+      $("statusPill").style.color = "#f87171";
+      toast("Failed to load signs: " + e.message, true);
+    }
+  }
+
+  function selectSign(id, keepSide = false) {
+    const row = state.signs.find(s => s.id === id);
+    if (!row) return;
+    const sp = JSON.parse(JSON.stringify(row.spec || {}));
+    const primary = sp.primary || makeCw("SOUTH");
+    normalizePanels(primary);
+    if (sp.opposite) normalizePanels(sp.opposite);
+    state.selectedId = row.id;
+    state.draft = {
+      id: row.id,
+      label: row.label || "",
+      worldName: row.world_name || sp.worldName || "world",
+      mx: row.mx ?? sp.mx ?? 0,
+      roadY: row.road_y ?? sp.roadY ?? 64,
+      mz: row.mz ?? sp.mz ?? 0,
+      dualCarriageway: Boolean(sp.dualCarriageway && sp.opposite),
+      primary,
+      opposite: sp.opposite || null,
+      revision: row.revision || 0
+    };
+    if (!keepSide) {
+      state.activeSide = "primary";
+      state.selectedBoardIdx = 0;
+    }
+    state.dirty = false;
+    $("btnSave").disabled = false;
+    $("btnSave").textContent = "☁ Save & Sync to Minecraft";
+    renderSidebar();
+    renderEditor();
+  }
+
+  function createNewGantry() {
+    state.selectedId = "__new__";
+    state.draft = {
+      id: null,
+      label: "New Highway Sign",
+      worldName: "world",
+      mx: 0, roadY: 70, mz: 0,
+      dualCarriageway: false,
+      primary: makeCw("SOUTH", [3, 3], [[0, 1]]),
+      opposite: null,
+      revision: 0
+    };
+    state.activeSide = "primary";
+    state.selectedBoardIdx = 0;
+    markDirty();
+    renderSidebar();
+    renderEditor();
+  }
+
+  function renderSidebar() {
+    const q = $("searchBox").value.trim().toLowerCase();
+    const list = $("gantryList");
+    list.innerHTML = "";
+    const filtered = state.signs.filter(s => {
+      if (!q) return true;
+      return `${s.id} ${s.label} ${s.mx} ${s.mz} ${s.world_name}`.toLowerCase().includes(q);
+    });
+    if (filtered.length === 0) {
+      list.innerHTML = `<div style="color:var(--muted);padding:12px;text-align:center;">No gantries found.<br/>Place one in Minecraft with <code>/tsign wand</code> or click <b>+ New Gantry</b>.</div>`;
+      return;
+    }
+    for (const s of filtered) {
+      const sp = s.spec || {};
+      const lanes = sp.primary?.lanes?.map(l => l.width).join("+") || "?";
+      const el = document.createElement("div");
+      el.className = "gantry-item" + (state.selectedId === s.id ? " selected" : "");
+      el.innerHTML = `
+        <div class="top"><span>#${s.id} ${esc(s.label || "")}</span><span style="color:var(--accent);font-size:11px;">r${s.revision}</span></div>
+        <div class="meta">${esc(s.world_name)} (${s.mx}, Y=${s.road_y}, ${s.mz}) · [${lanes}]${sp.dualCarriageway ? " · Dual" : ""}</div>
+      `;
+      el.onclick = () => selectSign(s.id);
+      list.appendChild(el);
+    }
+  }
+
+  function esc(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function buildSvgForSide(cw, sideName, interactive) {
+    const lay = computeLayout(cw);
+    const scale = 34; // px per MC block
+    const padX = 28;
+    const padTop = 26;
+    const boardH = cw.boardHeight || 2;
+    const clearH = cw.clearHeight || 6;
+    const totalW = lay.totalWidth * scale;
+    const capH = 0.5 * scale;
+    const boardPxH = boardH * scale;
+    const pillarShowH = 2.4 * scale;
+    const roadH = 0.9 * scale;
+    const svgW = totalW + padX * 2;
+    const svgH = padTop + capH + boardPxH + pillarShowH + roadH + 28;
+
+    const uToX = u => padX + (u - lay.uLeft) * scale;
+    const yCap = padTop;
+    const yBoard = yCap + capH;
+    const yArrow = yBoard + boardPxH;
+    const yRoad = yArrow + pillarShowH;
+
+    let parts = [];
+    parts.push(`<svg class="gantry-svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" xmlns="http://www.w3.org/2000/svg">`);
+    parts.push(`<text x="${svgW/2}" y="16" fill="#94a3b8" font-size="11" font-weight="600" text-anchor="middle">${esc(sideName)} · Facing ${cw.facing} · Span ${lay.totalWidth}m · Board ${boardH}m tall</text>`);
+
+    // Road deck background
+    parts.push(`<rect x="${uToX(lay.uLeft)}" y="${yRoad}" width="${totalW}" height="${roadH}" fill="#334155" rx="2"/>`);
+    // Lane asphalt markings
+    lay.laneCoords.forEach((lc, i) => {
+      parts.push(`<rect x="${uToX(lc.startU)}" y="${yRoad}" width="${lc.width * scale}" height="${roadH}" fill="#475569"/>`);
+      parts.push(`<text x="${uToX(lc.startU) + lc.width*scale/2}" y="${yRoad + roadH/2 + 4}" fill="#e2e8f0" font-size="11" text-anchor="middle">L${i+1} (${lc.width}m)</text>`);
+    });
+    // Left & right pillars
+    for (const pu of [lay.uLeft, lay.uRight]) {
+      parts.push(`<rect x="${uToX(pu) + scale*0.25}" y="${yBoard}" width="${scale*0.5}" height="${boardPxH + pillarShowH + roadH}" fill="#94a3b8"/>`);
+    }
+    // Horizontal truss background
+    parts.push(`<rect x="${uToX(lay.uLeft)+scale*0.5}" y="${yBoard + 6}" width="${(lay.innerWidth+1)*scale}" height="${boardPxH - 12}" fill="#64748b"/>`);
+
+    // Top cap smooth_stone_slab
+    parts.push(`<rect x="${uToX(lay.uLeft)}" y="${yCap}" width="${totalW}" height="${capH}" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>`);
+
+    // Type 2 region tiles
+    const drawRegionTile = uTile => {
+      if (uTile === null) return;
+      parts.push(`<rect x="${uToX(uTile)}" y="${yBoard}" width="${scale}" height="${boardPxH}" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>`);
+      const chars = Array.from((cw.regionText || "").trim());
+      if (chars.length > 0) {
+        const step = boardPxH / chars.length;
+        const fs = Math.min(18, Math.max(9, step * 0.78));
+        chars.forEach((ch, ci) => {
+          parts.push(`<text x="${uToX(uTile) + scale/2}" y="${yBoard + step*(ci+0.5) + fs*0.35}" fill="#ffffff" font-size="${fs}" font-weight="700" text-anchor="middle">${esc(ch)}</text>`);
+        });
+      }
+    };
+    if (cw.signType === "TYPE_2_REGION_TILE" && cw.panels.length > 0) {
+      const firstS = lay.laneCoords[cw.panels[0].startLane].startU;
+      const lastE = lay.laneCoords[cw.panels[cw.panels.length-1].endLane].endU;
+      if (cw.regionSide === "BOTH" || cw.regionSide === "LEFT") {
+        if (firstS - 2 > lay.uLeft) drawRegionTile(firstS - 2);
+        else if (lay.uLeft + 1 < firstS) drawRegionTile(lay.uLeft + 1);
+      }
+      if (cw.regionSide === "BOTH" || cw.regionSide === "RIGHT") {
+        if (lastE + 2 < lay.uRight) drawRegionTile(lastE + 2);
+        else if (lay.uRight - 1 > lastE) drawRegionTile(lay.uRight - 1);
+      }
+    }
+
+    // Boards
+    cw.panels.forEach((p, pIdx) => {
+      const ps = lay.laneCoords[p.startLane].startU;
+      const pe = lay.laneCoords[p.endLane].endU;
+      const wBlocks = pe - ps + 1;
+      const x = uToX(ps);
+      const w = wBlocks * scale;
+      const col = PANEL_COLORS[p.color] || PANEL_COLORS.EXPRESSWAY_GREEN;
+      const isSel = interactive && pIdx === state.selectedBoardIdx;
+
+      // Bottom slab
+      parts.push(`<rect x="${x}" y="${yArrow}" width="${w}" height="${scale*0.35}" fill="#cbd5e1" stroke="#334155" stroke-width="0.8"/>`);
+
+      // Concrete panel
+      parts.push(`<g class="${interactive ? "clickable" : ""}" data-board="${pIdx}">`);
+      parts.push(`<rect x="${x}" y="${yBoard}" width="${w}" height="${boardPxH}" fill="${col.hex}" stroke="${isSel ? "#ffffff" : "#0f172a"}" stroke-width="${isSel ? 3 : 1.5}" rx="2"/>`);
+
+      // Destinations preview
+      const dests = (p.destinations || []).filter(d => (d.zh || "").trim() || (d.en || "").trim());
+      if (dests.length === 0) {
+        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH/2 + 4}" fill="${col.fg}" opacity="0.6" font-size="11" text-anchor="middle">Board #${pIdx+1} (${wBlocks}m) — click</text>`);
+      } else if (dests.length === 1 || p.layoutMode === "JOINED") {
+        const zh = dests.map(d => d.zh.trim()).filter(Boolean).join("、");
+        const en = dests.map(d => d.en.trim()).filter(Boolean).join(", ");
+        const zhFs = Math.min(20, Math.max(10, (w - 10) / Math.max(1, zh.length * 0.95)));
+        const enFs = Math.min(12, Math.max(8, (w - 10) / Math.max(1, en.length * 0.56)));
+        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(zh)}</text>`);
+        parts.push(`<text x="${x + w/2}" y="${yBoard + boardPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(en)}</text>`);
+      } else if (p.layoutMode === "COLUMNS") {
+        const slotW = w / dests.length;
+        dests.forEach((d, di) => {
+          const cx = x + slotW * (di + 0.5);
+          if (di > 0) parts.push(`<line x1="${x + slotW*di}" y1="${yBoard+6}" x2="${x + slotW*di}" y2="${yBoard+boardPxH-6}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+          const zhFs = Math.min(18, Math.max(9, (slotW - 8) / Math.max(1, (d.zh || "").length * 0.95)));
+          const enFs = Math.min(11, Math.max(7, (slotW - 8) / Math.max(1, (d.en || "").length * 0.56)));
+          parts.push(`<text x="${cx}" y="${yBoard + boardPxH*0.44}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
+          parts.push(`<text x="${cx}" y="${yBoard + boardPxH*0.76}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+        });
+      } else {
+        // STACK_VERTICAL
+        const bandH = boardPxH / dests.length;
+        dests.forEach((d, di) => {
+          const by = yBoard + bandH * di;
+          if (di > 0) parts.push(`<line x1="${x+6}" y1="${by}" x2="${x+w-6}" y2="${by}" stroke="${col.fg}" stroke-opacity="0.25" stroke-dasharray="3 3"/>`);
+          const zhFs = Math.min(bandH*0.48, Math.max(8, (w - 10) / Math.max(1, (d.zh || "").length * 0.95)));
+          const enFs = Math.min(bandH*0.30, Math.max(6.5, (w - 10) / Math.max(1, (d.en || "").length * 0.56)));
+          parts.push(`<text x="${x + w/2}" y="${by + bandH*0.50}" fill="${col.fg}" font-size="${zhFs}" font-weight="700" text-anchor="middle">${esc(d.zh)}</text>`);
+          parts.push(`<text x="${x + w/2}" y="${by + bandH*0.85}" fill="${col.fg}" font-size="${enFs}" text-anchor="middle">${esc(d.en)}</text>`);
+        });
+      }
+      parts.push(`</g>`);
+
+      // Down arrow heads under board
+      if (p.showArrows) {
+        for (let li = p.startLane; li <= p.endLane; li++) {
+          const lc = lay.laneCoords[li];
+          if (!lc || !lc.hasArrow) continue;
+          const ax = uToX(lc.centerU) + scale/2;
+          parts.push(`<polygon points="${ax-8},${yArrow+15} ${ax+8},${yArrow+15} ${ax},${yArrow+29}" fill="#111827" stroke="#f8fafc" stroke-width="1.2"/>`);
+        }
+      }
+    });
+
+    // Clickable wall divider toggles BETWEEN adjacent lanes
+    if (interactive) {
+      for (let i = 0; i < lay.laneCoords.length - 1; i++) {
+        const divU = lay.laneCoords[i].endU + 1;
+        const dx = uToX(divU);
+        const merged = cw.panels.some(p => i >= p.startLane && i < p.endLane);
+        parts.push(`<g class="clickable" data-div="${i}" opacity="${merged ? 0.35 : 0.95}">`);
+        parts.push(`<title>${merged ? "Click to SPLIT (restore 1m wall)" : "Click to MERGE (remove 1m wall)"}</title>`);
+        parts.push(`<rect x="${dx}" y="${yBoard - 2}" width="${scale}" height="${boardPxH + 4}" fill="${merged ? "#22c55e" : "transparent"}"/>`);
+        parts.push(`<rect x="${dx + scale*0.32}" y="${yBoard + 4}" width="${scale*0.36}" height="${boardPxH - 8}" rx="3" fill="${merged ? "#4ade80" : "#e2e8f0"}" stroke="#0f172a" stroke-width="1"/>`);
+        parts.push(`</g>`);
+      }
+    }
+
+    parts.push(`<text x="${uToX(lay.uRight)}" y="${svgH - 6}" fill="#f59e0b" font-size="10" font-weight="700" text-anchor="middle">Median</text>`);
+    parts.push(`</svg>`);
+    return parts.join("");
+  }
+
+  function renderEditor() {
+    const main = $("editorMain");
+    if (!state.draft) {
+      main.innerHTML = `<div class="empty">Select a gantry or click <strong>+ New Gantry</strong>.</div>`;
+      return;
+    }
+    const d = state.draft;
+    const cw = activeCw();
+    normalizePanels(cw);
+    if (state.selectedBoardIdx >= cw.panels.length) state.selectedBoardIdx = 0;
+    const board = cw.panels[state.selectedBoardIdx];
+    const lay = computeLayout(cw);
+    const boardW = lay.laneCoords[board.endLane].endU - lay.laneCoords[board.startLane].startU + 1;
+
+    main.innerHTML = `
+      <div class="card">
+        <div class="card-title">
+          <span>Gantry ${d.id ? `#${d.id} (rev ${d.revision})` : "(NEW — unsaved)"} · Live Preview</span>
+          <div class="row" style="gap:6px;">
+            <button id="btnToggleBoth" class="small ${state.previewBoth ? "active" : ""}">${state.previewBoth ? "Showing Both Sides" : "Preview Active Side"}</button>
+            ${d.id ? `<button id="btnDelete" class="small danger">🗑 Delete &amp; Restore</button>` : ""}
+          </div>
+        </div>
+        <div class="preview-wrap" id="previewWrap">
+          ${state.previewBoth && d.dualCarriageway && d.opposite
+            ? buildSvgForSide(d.primary, "Side A", state.activeSide === "primary") + buildSvgForSide(d.opposite, "Side B", state.activeSide === "opposite")
+            : buildSvgForSide(cw, state.activeSide === "primary" ? "Side A" : "Side B", true)}
+        </div>
+        <div class="preview-hint">Click any <b>colored board</b> to edit its destinations &amp; text. Click the <b>vertical bar between lanes</b> to MERGE (removes the 1-block wall) or SPLIT.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Location, Direction Split &amp; Sides</span>
+          <div class="row" style="gap:6px;">
+            <button id="btnSideA" class="small ${state.activeSide === "primary" ? "active" : ""}">Side A (${d.primary.facing})</button>
+            <button id="btnSideB" class="small ${state.activeSide === "opposite" ? "active" : ""}">${d.dualCarriageway && d.opposite ? `Side B (${d.opposite.facing})` : "+ Enable Side B"}</button>
+            ${d.dualCarriageway && d.opposite ? `<button id="btnCopyAB" class="small">Copy A → B</button><button id="btnDisableB" class="small danger">Disable B</button>` : ""}
+          </div>
+        </div>
+        <div class="row">
+          <div class="field" style="flex:1;min-width:160px;"><label>Label (optional)</label><input id="inpLabel" value="${esc(d.label)}" placeholder="e.g. North Junction" /></div>
+          <div class="field" style="width:110px;"><label>World</label><input id="inpWorld" value="${esc(d.worldName)}" /></div>
+          <div class="field" style="width:90px;"><label>Median X</label><input id="inpMx" type="number" value="${d.mx}" /></div>
+          <div class="field" style="width:90px;"><label>Road Y</label><input id="inpY" type="number" value="${d.roadY}" /></div>
+          <div class="field" style="width:90px;"><label>Median Z</label><input id="inpMz" type="number" value="${d.mz}" /></div>
+          <div class="field"><label>Shift Median Split</label><div class="row" style="gap:4px;"><button id="btnShiftL" class="small">← Left</button><button id="btnShiftR" class="small">Right →</button></div></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title"><span>${state.activeSide === "primary" ? "Side A" : "Side B"} Structure &amp; Asymmetric Lanes</span></div>
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field"><label>Facing</label>
+              <select id="selFacing" ${state.activeSide === "opposite" ? "disabled" : ""}>
+                ${["NORTH","SOUTH","EAST","WEST"].map(f => `<option ${cw.facing===f?"selected":""}>${f}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field"><label>Sign Style</label>
+              <select id="selType">
+                <option value="TYPE_1_STANDARD" ${cw.signType==="TYPE_1_STANDARD"?"selected":""}>Type 1 — Standard</option>
+                <option value="TYPE_2_REGION_TILE" ${cw.signType==="TYPE_2_REGION_TILE"?"selected":""}>Type 2 — Region Tile</option>
+              </select>
+            </div>
+            <div class="field" style="width:82px;"><label>Clear H</label><input id="inpClearH" type="number" min="4" max="16" value="${cw.clearHeight}" /></div>
+            <div class="field" style="width:82px;"><label>Board H</label>
+              <select id="selBoardH">
+                <option value="2" ${cw.boardHeight===2?"selected":""}>2 blocks</option>
+                <option value="3" ${cw.boardHeight===3?"selected":""}>3 blocks</option>
+              </select>
+            </div>
+          </div>
+
+          ${cw.signType === "TYPE_2_REGION_TILE" ? `
+          <div class="row" style="margin-bottom:10px;padding:8px;background:var(--panel2);border-radius:8px;border:1px solid rgba(56,189,248,0.3);">
+            <div class="field" style="flex:1;"><label>Region Tile Vertical Text</label><input id="inpRegionText" value="${esc(cw.regionText)}" placeholder="Vertical text (splits per char)" /></div>
+            <div class="field"><label>Tile Side</label>
+              <select id="selRegionSide">
+                <option value="BOTH" ${cw.regionSide==="BOTH"?"selected":""}>Both Sides</option>
+                <option value="LEFT" ${cw.regionSide==="LEFT"?"selected":""}>Left Only</option>
+                <option value="RIGHT" ${cw.regionSide==="RIGHT"?"selected":""}>Right Only</option>
+              </select>
+            </div>
+          </div>` : ""}
+
+          <div class="row" style="margin-bottom:8px;">
+            <span style="font-size:11px;color:var(--muted);">Presets:</span>
+            <button class="small" data-preset="1L">1L</button>
+            <button class="small" data-preset="2L">2L</button>
+            <button class="small" data-preset="2LW">2L Wide (7m)</button>
+            <button class="small" data-preset="2A">2L (2+3)</button>
+            <button class="small" data-preset="3LW">3L Wide (11m)</button>
+            <button class="small" data-preset="4L">4L (1+3)</button>
+          </div>
+
+          <div class="row">
+            <div class="field" style="width:95px;"><label>Left Margin</label><input id="inpLM" type="number" min="0" max="12" value="${cw.leftMargin}" /></div>
+            <div class="field" style="width:95px;"><label>Right Margin</label><input id="inpRM" type="number" min="0" max="12" value="${cw.rightMargin}" /></div>
+            <div class="field"><label>Lanes (${cw.lanes.length}/5)</label>
+              <div class="row" style="gap:4px;">
+                <button id="btnAddLane" class="small">+ Add Lane</button>
+                <button id="btnRemLane" class="small">− Remove Last</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="lane-chips">
+            ${cw.lanes.map((l, i) => `
+              <div class="lane-chip">
+                <div style="font-weight:600;">Lane #${i+1} (${l.width}m)</div>
+                <div class="row" style="gap:3px;">
+                  ${[2,3,4].map(w => `<button class="small ${l.width===w?"active":""}" data-lw="${i}:${w}">${w}</button>`).join("")}
+                </div>
+                <button class="small ${l.hasArrow!==false?"active":""}" data-larrow="${i}">Arrow: ${l.hasArrow!==false?"ON":"OFF"}</button>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Selected Board #${state.selectedBoardIdx + 1} (${boardW} blocks wide · L${board.startLane+1}${board.endLane>board.startLane?`–L${board.endLane+1}`:""})</span>
+            <button id="btnBoardArrows" class="small ${board.showArrows?"active":""}">Arrows: ${board.showArrows?"ON":"OFF"}</button>
+          </div>
+
+          <div class="row" style="margin-bottom:10px;">
+            <div class="field"><label>Board Color</label>
+              <div class="row" style="gap:5px;">
+                ${Object.entries(PANEL_COLORS).map(([k, v]) => `<button class="color-dot ${board.color===k?"selected":""}" data-color="${k}" title="${v.label}" style="background:${v.hex};"></button>`).join("")}
+              </div>
+            </div>
+            <div class="field" style="flex:1;min-width:190px;"><label>Multi-Destination Layout</label>
+              <select id="selLayoutMode">
+                <option value="COLUMNS" ${board.layoutMode==="COLUMNS"?"selected":""}>Side-by-Side Columns</option>
+                <option value="STACK_VERTICAL" ${board.layoutMode==="STACK_VERTICAL"?"selected":""}>Vertical Stack (Top → Bottom)</option>
+                <option value="JOINED" ${board.layoutMode==="JOINED"?"selected":""}>Single / Joined Inline</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:12px;font-weight:600;">Destinations (${board.destinations.length})</span>
+            <button id="btnAddDest" class="small primary">+ Add Destination</button>
+          </div>
+
+          <div class="dest-list">
+            ${board.destinations.map((dest, di) => `
+              <div class="dest-row">
+                <div class="dest-idx">#${di+1}</div>
+                <div class="field"><label>Chinese (ZH)</label><input data-dzh="${di}" value="${esc(dest.zh)}" placeholder="e.g. 中文地名" /></div>
+                <div class="field"><label>English (EN)</label><input data-den="${di}" value="${esc(dest.en)}" placeholder="e.g. English Name" /></div>
+                <div class="field"><label>ZH Scale</label><input data-dzs="${di}" type="number" step="0.1" min="0" max="5" value="${dest.zhScaleOverride || 0}" title="0 = Auto" /></div>
+                <div class="field"><label>EN Scale</label><input data-des="${di}" type="number" step="0.1" min="0" max="5" value="${dest.enScaleOverride || 0}" title="0 = Auto" /></div>
+                <div class="row" style="gap:3px;">
+                  <button class="small" data-dup="${di}" title="Move up">↑</button>
+                  <button class="small" data-ddn="${di}" title="Move down">↓</button>
+                  <button class="small danger" data-ddel="${di}" title="Remove">×</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:8px;">Scale <code>0</code> = automatic fit. Set a number (e.g. <code>2.0</code> / <code>1.2</code>) to override manually.</div>
+        </div>
+      </div>
+    `;
+
+    bindEditorEvents(d, cw, board);
+  }
+
+  function bindEditorEvents(d, cw, board) {
+    // SVG interactive board & divider clicks
+    document.querySelectorAll("svg [data-board]").forEach(el => {
+      el.onclick = () => { state.selectedBoardIdx = Number(el.dataset.board); renderEditor(); };
+    });
+    document.querySelectorAll("svg [data-div]").forEach(el => {
+      el.onclick = () => {
+        const i = Number(el.dataset.div);
+        const pIdx = cw.panels.findIndex(p => i >= p.startLane && i <= p.endLane);
+        if (pIdx < 0) return;
+        const cur = cw.panels[pIdx];
+        if (i < cur.endLane) {
+          const oldEnd = cur.endLane;
+          cur.endLane = i;
+          cw.panels.splice(pIdx + 1, 0, {
+            startLane: i + 1, endLane: oldEnd, color: cur.color, layoutMode: cur.layoutMode,
+            showArrows: cur.showArrows, destinations: [{ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 }]
+          });
+        } else if (pIdx + 1 < cw.panels.length) {
+          const next = cw.panels.splice(pIdx + 1, 1)[0];
+          cur.endLane = next.endLane;
+          const merged = [
+            ...(cur.destinations || []).filter(x => x.zh || x.en),
+            ...(next.destinations || []).filter(x => x.zh || x.en)
+          ];
+          if (merged.length > 0) cur.destinations = merged;
+        }
+        state.selectedBoardIdx = pIdx;
+        markDirty(); renderEditor();
+      };
+    });
+
+    $("btnToggleBoth").onclick = () => { state.previewBoth = !state.previewBoth; renderEditor(); };
+    if ($("btnDelete")) $("btnDelete").onclick = deleteCurrent;
+
+    $("btnSideA").onclick = () => { state.activeSide = "primary"; state.selectedBoardIdx = 0; renderEditor(); };
+    $("btnSideB").onclick = () => {
+      if (!d.dualCarriageway || !d.opposite) {
+        d.dualCarriageway = true;
+        d.opposite = makeCw(oppFacing(d.primary.facing), [3, 3], [[0,0],[1,1]]);
+        markDirty();
+      }
+      state.activeSide = "opposite"; state.selectedBoardIdx = 0; renderEditor();
+    };
+    if ($("btnCopyAB")) $("btnCopyAB").onclick = () => {
+      const c = JSON.parse(JSON.stringify(d.primary));
+      c.facing = oppFacing(d.primary.facing);
+      d.opposite = c;
+      markDirty(); toast("Copied Side A → Side B"); renderEditor();
+    };
+    if ($("btnDisableB")) $("btnDisableB").onclick = () => {
+      d.dualCarriageway = false; state.activeSide = "primary"; state.selectedBoardIdx = 0;
+      markDirty(); renderEditor();
+    };
+
+    const bindNum = (id, fn) => { $(id).onchange = e => { fn(parseInt(e.target.value, 10) || 0); markDirty(); renderEditor(); }; };
+    $("inpLabel").oninput = e => { d.label = e.target.value; markDirty(); };
+    $("inpWorld").onchange = e => { d.worldName = e.target.value.trim() || "world"; markDirty(); };
+    bindNum("inpMx", v => d.mx = v);
+    bindNum("inpY", v => d.roadY = v);
+    bindNum("inpMz", v => d.mz = v);
+    $("btnShiftL").onclick = () => { const [rx, rz] = rightVec(d.primary.facing); d.mx -= rx; d.mz -= rz; markDirty(); renderEditor(); };
+    $("btnShiftR").onclick = () => { const [rx, rz] = rightVec(d.primary.facing); d.mx += rx; d.mz += rz; markDirty(); renderEditor(); };
+
+    $("selFacing").onchange = e => {
+      d.primary.facing = e.target.value;
+      if (d.opposite) d.opposite.facing = oppFacing(e.target.value);
+      markDirty(); renderEditor();
+    };
+    $("selType").onchange = e => { cw.signType = e.target.value; markDirty(); renderEditor(); };
+    $("inpClearH").onchange = e => { cw.clearHeight = Math.max(4, Math.min(16, parseInt(e.target.value,10)||6)); markDirty(); renderEditor(); };
+    $("selBoardH").onchange = e => { cw.boardHeight = parseInt(e.target.value, 10) || 2; markDirty(); renderEditor(); };
+    if ($("inpRegionText")) $("inpRegionText").oninput = e => { cw.regionText = e.target.value; markDirty(); const w = $("previewWrap"); if (w) w.innerHTML = buildSvgForSide(cw, state.activeSide==="primary"?"Side A":"Side B", true); bindEditorEvents(d, cw, board); };
+    if ($("selRegionSide")) $("selRegionSide").onchange = e => { cw.regionSide = e.target.value; markDirty(); renderEditor(); };
+
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.onclick = () => {
+        const k = btn.dataset.preset;
+        const map = {
+          "1L":  { w:[3],       r:[[0,0]],       lm:3, rm:3 },
+          "2L":  { w:[3,3],     r:[[0,0],[1,1]], lm:3, rm:3 },
+          "2LW": { w:[3,3],     r:[[0,1]],       lm:3, rm:3 },
+          "2A":  { w:[2,3],     r:[[0,0],[1,1]], lm:2, rm:2 },
+          "3LW": { w:[3,3,3],   r:[[0,2]],       lm:3, rm:3 },
+          "4L":  { w:[3,3,3,3], r:[[0,0],[1,3]], lm:3, rm:3 }
+        }[k];
+        if (!map) return;
+        cw.leftMargin = map.lm; cw.rightMargin = map.rm;
+        cw.lanes = map.w.map(w => ({ width: w, hasArrow: true }));
+        cw.panels = map.r.map(([s,e]) => ({
+          startLane: s, endLane: e, color: "EXPRESSWAY_GREEN", layoutMode: "COLUMNS",
+          showArrows: true, destinations: [{ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 }]
+        }));
+        state.selectedBoardIdx = 0; markDirty(); renderEditor();
+      };
+    });
+
+    bindNum("inpLM", v => cw.leftMargin = Math.max(0, Math.min(12, v)));
+    bindNum("inpRM", v => cw.rightMargin = Math.max(0, Math.min(12, v)));
+    $("btnAddLane").onclick = () => {
+      if (cw.lanes.length >= 5) return toast("Max 5 lanes per side", true);
+      cw.lanes.push({ width: 3, hasArrow: true });
+      normalizePanels(cw); markDirty(); renderEditor();
+    };
+    $("btnRemLane").onclick = () => {
+      if (cw.lanes.length <= 1) return toast("Min 1 lane", true);
+      cw.lanes.pop(); normalizePanels(cw); markDirty(); renderEditor();
+    };
+
+    document.querySelectorAll("[data-lw]").forEach(b => {
+      b.onclick = () => {
+        const [idx, w] = b.dataset.lw.split(":").map(Number);
+        cw.lanes[idx].width = w; markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-larrow]").forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.larrow);
+        cw.lanes[i].hasArrow = !(cw.lanes[i].hasArrow !== false);
+        markDirty(); renderEditor();
+      };
+    });
+
+    $("btnBoardArrows").onclick = () => { board.showArrows = !board.showArrows; markDirty(); renderEditor(); };
+    document.querySelectorAll("[data-color]").forEach(b => {
+      b.onclick = () => { board.color = b.dataset.color; markDirty(); renderEditor(); };
+    });
+    $("selLayoutMode").onchange = e => { board.layoutMode = e.target.value; markDirty(); renderEditor(); };
+
+    $("btnAddDest").onclick = () => {
+      board.destinations.push({ zh: "", en: "", zhScaleOverride: 0, enScaleOverride: 0 });
+      markDirty(); renderEditor();
+    };
+    const softPreviewRefresh = () => {
+      markDirty();
+      // Keep input focus! Only update SVG text cleanly on blur/change.
+    };
+    document.querySelectorAll("[data-dzh]").forEach(inp => {
+      inp.oninput = e => { board.destinations[Number(inp.dataset.dzh)].zh = e.target.value; softPreviewRefresh(); };
+      inp.onchange = () => renderEditor();
+    });
+    document.querySelectorAll("[data-den]").forEach(inp => {
+      inp.oninput = e => { board.destinations[Number(inp.dataset.den)].en = e.target.value; softPreviewRefresh(); };
+      inp.onchange = () => renderEditor();
+    });
+    document.querySelectorAll("[data-dzs]").forEach(inp => {
+      inp.onchange = e => { board.destinations[Number(inp.dataset.dzs)].zhScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
+    });
+    document.querySelectorAll("[data-des]").forEach(inp => {
+      inp.onchange = e => { board.destinations[Number(inp.dataset.des)].enScaleOverride = Math.max(0, parseFloat(e.target.value)||0); markDirty(); renderEditor(); };
+    });
+    document.querySelectorAll("[data-dup]").forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.dup);
+        if (i <= 0) return;
+        [board.destinations[i-1], board.destinations[i]] = [board.destinations[i], board.destinations[i-1]];
+        markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-ddn]").forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.ddn);
+        if (i >= board.destinations.length - 1) return;
+        [board.destinations[i+1], board.destinations[i]] = [board.destinations[i], board.destinations[i+1]];
+        markDirty(); renderEditor();
+      };
+    });
+    document.querySelectorAll("[data-ddel]").forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.ddel);
+        board.destinations.splice(i, 1);
+        if (board.destinations.length === 0) board.destinations.push({ zh:"", en:"", zhScaleOverride:0, enScaleOverride:0 });
+        markDirty(); renderEditor();
+      };
+    });
+  }
+
+  async function saveCurrent() {
+    if (!state.draft) return;
+    const d = state.draft;
+    const btn = $("btnSave");
+    btn.disabled = true; btn.textContent = "Syncing…";
+    try {
+      const payload = {
+        action: "upsert",
+        label: d.label,
+        world_name: d.worldName,
+        mx: d.mx,
+        road_y: d.roadY,
+        mz: d.mz,
+        spec: {
+          worldName: d.worldName,
+          mx: d.mx,
+          roadY: d.roadY,
+          mz: d.mz,
+          dualCarriageway: Boolean(d.dualCarriageway && d.opposite),
+          primary: d.primary,
+          opposite: d.opposite
+        }
+      };
+      if (d.id) payload.id = d.id;
+      const res = await apiPost(payload, true);
+      const saved = res.sign;
+      state.dirty = false;
+      toast(`Saved #${saved.id} (rev ${saved.revision}) — updating in Minecraft!`);
+      await loadSigns();
+      selectSign(saved.id, true);
+    } catch (e) {
+      toast("Save failed: " + e.message, true);
+      btn.disabled = false;
+      btn.textContent = "☁ Save & Sync*";
+    }
+  }
+
+  async function deleteCurrent() {
+    if (!state.draft || !state.draft.id) return;
+    if (!confirm(`Delete gantry #${state.draft.id} and restore original blocks in Minecraft?`)) return;
+    try {
+      await apiPost({ action: "delete", id: state.draft.id }, true);
+      toast(`Deleted #${state.draft.id} — restoring blocks in Minecraft!`);
+      state.selectedId = null; state.draft = null; state.dirty = false;
+      $("btnSave").disabled = true;
+      await loadSigns();
+      renderEditor();
+    } catch (e) {
+      toast("Delete failed: " + e.message, true);
+    }
+  }
+
+  function openTokenModal() {
+    $("tokenInput").value = getToken();
+    $("tokenModal").style.display = "flex";
+  }
+
+  $("btnToken").onclick = openTokenModal;
+  $("btnTokenCancel").onclick = () => { $("tokenModal").style.display = "none"; };
+  $("btnTokenSave").onclick = () => {
+    localStorage.setItem(TOKEN_KEY, $("tokenInput").value.trim());
+    $("tokenModal").style.display = "none";
+    toast("Admin token saved locally in browser!");
+  };
+  $("btnRefresh").onclick = loadSigns;
+  $("btnSave").onclick = saveCurrent;
+  $("btnNew").onclick = createNewGantry;
+  $("searchBox").oninput = renderSidebar;
+
+  loadSigns();
+})();
+</script>
+</body>
+</html>
